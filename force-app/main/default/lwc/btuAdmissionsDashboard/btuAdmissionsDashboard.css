@@ -1,0 +1,27 @@
+.btu-context-bar {
+    background: #f3f6fb;
+    border: 1px solid #d8dde6;
+    border-radius: 0.25rem;
+}
+
+.kpi-box {
+    border: 1px solid #e5e5e5;
+    border-radius: 0.25rem;
+    background: #ffffff;
+}
+
+.kpi-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #0176d3;
+    line-height: 1.2;
+    margin-top: 0.25rem;
+}
+
+.kpi-sm {
+    font-size: 1.25rem;
+}
+
+.btu-muted {
+    color: #5c5c5c;
+}

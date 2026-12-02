@@ -1,0 +1,135 @@
+<template>
+    <lightning-card title="BTU Admissions Command Center ? MBA 2027" icon-name="standard:education">
+        <div slot="actions">
+            <lightning-button
+                label="Refresh"
+                icon-name="utility:refresh"
+                onclick={handleRefresh}>
+            </lightning-button>
+        </div>
+
+        <div class="slds-p-around_medium">
+            <!-- BTU Project Context Banner -->
+            <div class="btu-context-bar slds-m-bottom_medium slds-p-around_small">
+                <div class="slds-grid slds-wrap slds-gutters_small">
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_6-of-12">
+                        <span class="slds-text-title_caps btu-muted">University &amp; School</span>
+                        <div class="slds-text-body_regular slds-text-heading_small">
+                            Bengaluru Tech University ? School of Management
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
+                        <span class="slds-text-title_caps btu-muted">Intake &amp; Term</span>
+                        <div class="slds-text-body_regular">
+                            MBA 2027 Round 1 (Fall 2027)
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
+                        <span class="slds-text-title_caps btu-muted">Campuses</span>
+                        <div class="slds-text-body_regular">
+                            Main Campus &amp; City Campus
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <template if:true={isLoading}>
+                <lightning-spinner alternative-text="Loading BTU admissions metrics..." size="medium"></lightning-spinner>
+            </template>
+
+            <template if:true={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-theme_error slds-m-bottom_medium" role="alert">
+                    <span class="slds-assistive-text">Error</span>
+                    <h2>{errorMessage}</h2>
+                </div>
+            </template>
+
+            <template if:true={hasData}>
+                <!-- Top KPI Summary Tiles -->
+                <div class="slds-grid slds-wrap slds-gutters slds-m-bottom_large">
+                    <div class="slds-col slds-size_1-of-1 slds-small-size_1-of-3">
+                        <div class="kpi-box slds-p-around_medium">
+                            <div class="slds-text-title_caps btu-muted">Individual Applications</div>
+                            <div class="kpi-value">{totalApplications}</div>
+                            <div class="slds-text-body_small btu-muted">Active intake funnel</div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-small-size_1-of-3">
+                        <div class="kpi-box slds-p-around_medium">
+                            <div class="slds-text-title_caps btu-muted">Total Enquiries (Leads)</div>
+                            <div class="kpi-value">{totalEnquiries}</div>
+                            <div class="slds-text-body_small btu-muted">Pre-applicant pipeline</div>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-1 slds-small-size_1-of-3">
+                        <div class="kpi-box slds-p-around_medium">
+                            <div class="slds-text-title_caps btu-muted">Selected Status Filter</div>
+                            <div class="kpi-value kpi-sm">{selectedStatusLabel}</div>
+                            <div class="slds-text-body_small btu-muted">Click a status pill below</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Applications by Status Breakdown -->
+                <div class="slds-grid slds-wrap slds-gutters">
+                    <div class="slds-col slds-size_1-of-1 slds-large-size_7-of-12 slds-m-bottom_medium">
+                        <h3 class="slds-text-heading_small slds-m-bottom_small">
+                            Applications by Status (Click to Highlight)
+                        </h3>
+                        <div class="slds-m-bottom_small">
+                            <lightning-button
+                                label="All Statuses"
+                                variant={allButtonVariant}
+                                onclick={handleClearFilter}
+                                class="slds-m-right_xx-small">
+                            </lightning-button>
+                            <template for:each={statusMetrics} for:item="item">
+                                <lightning-button
+                                    key={item.statusLabel}
+                                    label={item.pillLabel}
+                                    data-status={item.statusLabel}
+                                    variant={item.variant}
+                                    onclick={handleSelectStatus}
+                                    class="slds-m-right_xx-small slds-m-bottom_xx-small">
+                                </lightning-button>
+                            </template>
+                        </div>
+
+                        <template for:each={displayedStatusMetrics} for:item="row">
+                            <div key={row.statusLabel} class="slds-m-bottom_small">
+                                <div class="slds-grid slds-grid_align-spread slds-m-bottom_xx-small">
+                                    <span class="slds-text-body_regular slds-text-title_bold">{row.statusLabel}</span>
+                                    <span class="slds-text-body_small">{row.count} ({row.sharePercent}%)</span>
+                                </div>
+                                <lightning-progress-bar value={row.sharePercent} size="medium"></lightning-progress-bar>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Enquiries by Lead Source -->
+                    <div class="slds-col slds-size_1-of-1 slds-large-size_5-of-12">
+                        <h3 class="slds-text-heading_small slds-m-bottom_small">
+                            Enquiries by Lead Source
+                        </h3>
+                        <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                            <thead>
+                                <tr class="slds-line-height_reset">
+                                    <th scope="col"><div class="slds-truncate" title="Lead Source">Lead Source</div></th>
+                                    <th scope="col"><div class="slds-truncate" title="Count">Enquiries</div></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={sourceMetrics} for:item="src">
+                                    <tr key={src.leadSource}>
+                                        <td>{src.leadSource}</td>
+                                        <td>{src.count}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

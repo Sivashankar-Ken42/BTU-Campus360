@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>63.0</apiVersion>
+    <constants>
+        <description>Stores the application review assignment type for the subflow to use in creating application reviews.</description>
+        <name>AssignmentType</name>
+        <dataType>String</dataType>
+        <value>
+            <stringValue>Staff Review</stringValue>
+        </value>
+    </constants>
+    <environments>Default</environments>
+    <interviewLabel>Admissions: Initiate Application Reviews CLONE {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>Admissions: Initiate Application Reviews CLONE</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>CanvasMode</name>
+        <value>
+            <stringValue>AUTO_LAYOUT_CANVAS</stringValue>
+        </value>
+    </processMetadataValues>
+    <processMetadataValues>
+        <name>OriginBuilderType</name>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <sourceTemplate>eduadmissions__InitApplnRvw</sourceTemplate>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>CreaAsgnApplnRvw</targetReference>
+        </connector>
+        <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Status</field>
+            <operator>EqualTo</operator>
+            <value>
+                <stringValue>In Review</stringValue>
+            </value>
+        </filters>
+        <object>IndividualApplication</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+    <subflows>
+        <name>CreaAsgnApplnRvw</name>
+        <label>Create and Assign Application Reviews</label>
+        <locationX>176</locationX>
+        <locationY>323</locationY>
+        <flowName>Admissions_Create_and_Assign_Application_Reviews_CLONE</flowName>
+        <inputAssignments>
+            <name>IndividualApplication</name>
+            <value>
+                <elementReference>$Record</elementReference>
+            </value>
+        </inputAssignments>
+        <inputAssignments>
+            <name>reviewAssignmentType</name>
+            <value>
+                <elementReference>AssignmentType</elementReference>
+            </value>
+        </inputAssignments>
+    </subflows>
+</Flow>
