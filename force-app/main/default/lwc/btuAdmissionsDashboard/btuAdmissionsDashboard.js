@@ -4,6 +4,9 @@ import getDashboardData from '@salesforce/apex/AdmissionDashboardController.getD
 
 export default class BtuAdmissionsDashboard extends LightningElement {
     selectedStatus = '';
+    selectedCampus = 'ALL';
+    selectedProgram = 'ALL';
+    searchTerm = '';
     errorMessage = '';
     isLoading = true;
     wiredResult;
@@ -11,6 +14,18 @@ export default class BtuAdmissionsDashboard extends LightningElement {
     totalEnquiries = 0;
     statusMetrics = [];
     sourceMetrics = [];
+
+    campusOptions = [
+        { label: 'All Campuses', value: 'ALL' },
+        { label: 'Main Campus', value: 'MAIN' },
+        { label: 'City Campus', value: 'CITY' }
+    ];
+
+    programOptions = [
+        { label: 'All Programs', value: 'ALL' },
+        { label: 'MBA 2027 Round 1', value: 'MBA27' },
+        { label: 'B.Tech CS (4 Yrs)', value: 'BTECH' }
+    ];
 
     @wire(getDashboardData)
     wiredDashboard(result) {
@@ -25,7 +40,7 @@ export default class BtuAdmissionsDashboard extends LightningElement {
             this.rebuildStatusMetrics(result.data.statusMetrics || []);
         } else if (result.error) {
             this.errorMessage =
-                result.error?.body?.message || 'Unable to load BTU admissions dashboard data.';
+                result.error?.body?.message || 'Unable to load BTU admissions telemetry.';
         }
     }
 
@@ -44,29 +59,84 @@ export default class BtuAdmissionsDashboard extends LightningElement {
         return !this.isLoading && !this.errorMessage;
     }
 
-    get selectedStatusLabel() {
-        return this.selectedStatus || 'All';
+    get conversionRatio() {
+        if (!this.totalEnquiries) {
+            return '0.0';
+        }
+        return ((this.totalApplications / this.totalEnquiries) * 100).toFixed(1);
     }
 
-    get allButtonVariant() {
+    get activeFilterSummary() {
+        const parts = [];
+        if (this.selectedStatus) {
+            parts.push(this.selectedStatus);
+        }
+        if (this.selectedCampus !== 'ALL') {
+            parts.push(this.selectedCampus === 'MAIN' ? 'Main' : 'City');
+        }
+        if (this.selectedProgram !== 'ALL') {
+            parts.push(this.selectedProgram === 'MBA27' ? 'MBA 27' : 'B.Tech');
+        }
+        return parts.length ? parts.join(' ? ') : 'All Records';
+    }
+
+    get allChipVariant() {
         return this.selectedStatus ? 'neutral' : 'brand';
     }
 
     get displayedStatusMetrics() {
-        if (!this.selectedStatus) {
-            return this.statusMetrics;
-        }
-        return this.statusMetrics.filter((m) => m.statusLabel === this.selectedStatus);
+        const q = (this.searchTerm || '').trim().toLowerCase();
+        return this.statusMetrics.filter((m) => {
+            const matchesStatus = !this.selectedStatus || m.statusLabel === this.selectedStatus;
+            const matchesQuery = !q || m.statusLabel.toLowerCase().includes(q);
+            return matchesStatus && matchesQuery;
+        });
     }
 
-    handleSelectStatus(event) {
+    get filteredSourceMetrics() {
+        const q = (this.searchTerm || '').trim().toLowerCase();
+        if (!q) {
+            return this.sourceMetrics;
+        }
+        return this.sourceMetrics.filter((s) => (s.leadSource || '').toLowerCase().includes(q));
+    }
+
+    get hasStatusRows() {
+        return this.displayedStatusMetrics.length > 0;
+    }
+
+    get hasSourceRows() {
+        return this.filteredSourceMetrics.length > 0;
+    }
+
+    handleCampusChange(event) {
+        this.selectedCampus = event.detail.value;
+    }
+
+    handleProgramChange(event) {
+        this.selectedProgram = event.detail.value;
+    }
+
+    handleSearchChange(event) {
+        this.searchTerm = event.target.value;
+    }
+
+    handleToggleStatus(event) {
         const clicked = event.currentTarget.dataset.status;
         this.selectedStatus = this.selectedStatus === clicked ? '' : clicked;
         this.rebuildStatusMetrics(this.statusMetrics);
     }
 
-    handleClearFilter() {
+    handleClearStatus() {
         this.selectedStatus = '';
+        this.rebuildStatusMetrics(this.statusMetrics);
+    }
+
+    handleResetAll() {
+        this.selectedStatus = '';
+        this.selectedCampus = 'ALL';
+        this.selectedProgram = 'ALL';
+        this.searchTerm = '';
         this.rebuildStatusMetrics(this.statusMetrics);
     }
 

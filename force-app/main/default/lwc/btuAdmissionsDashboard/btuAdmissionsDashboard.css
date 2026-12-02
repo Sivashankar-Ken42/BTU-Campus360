@@ -1,27 +1,132 @@
-.btu-context-bar {
-    background: #f3f6fb;
-    border: 1px solid #d8dde6;
-    border-radius: 0.25rem;
-}
-
-.kpi-box {
-    border: 1px solid #e5e5e5;
-    border-radius: 0.25rem;
-    background: #ffffff;
-}
-
-.kpi-value {
-    font-size: 1.75rem;
+.btu-card-title {
+    font-size: 1.1rem;
     font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.btu-badge {
+    background: #e8f2fc;
+    color: #014486;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+}
+
+.btu-hero-strip {
+    background: linear-gradient(135deg, #f4f7fb 0%, #eaf1fa 100%);
+    border: 1px solid #d4dfed;
+    border-radius: 0.5rem;
+}
+
+.btu-eyebrow {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     color: #0176d3;
-    line-height: 1.2;
-    margin-top: 0.25rem;
 }
 
-.kpi-sm {
-    font-size: 1.25rem;
+.btu-hero-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #181818;
+    margin-top: 0.15rem;
 }
 
-.btu-muted {
+.btu-hero-sub {
+    font-size: 0.8rem;
     color: #5c5c5c;
+    margin-top: 0.2rem;
+}
+
+.btu-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.5rem;
+    border-top-width: 4px;
+    height: 100%;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.btu-accent-blue { border-top-color: #0176d3; }
+.btu-accent-teal { border-top-color: #0b827c; }
+.btu-accent-indigo { border-top-color: #5867e8; }
+.btu-accent-amber { border-top-color: #dd7a01; }
+
+.btu-kpi-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #5c5c5c;
+}
+
+.btu-kpi-num {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: #181818;
+    margin: 0.25rem 0;
+}
+
+.btu-kpi-text {
+    font-size: 1.05rem;
+    line-height: 1.4;
+}
+
+.btu-kpi-meta {
+    font-size: 0.75rem;
+    color: #706e6b;
+}
+
+.btu-link-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #0176d3;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.btu-panel {
+    background: #ffffff;
+    border: 1px solid #e5e5e5;
+    border-radius: 0.5rem;
+    height: 100%;
+}
+
+.btu-section-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #181818;
+}
+
+.btu-pill-count {
+    background: #f3f3f3;
+    color: #444444;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+}
+
+.btu-row-label {
+    font-weight: 600;
+    color: #181818;
+}
+
+.btu-row-val {
+    color: #444444;
+    font-variant-numeric: tabular-nums;
+}
+
+.btu-empty-state {
+    padding: 1.5rem;
+    text-align: center;
+    color: #706e6b;
+    background: #fafafa;
+    border-radius: 0.35rem;
 }
