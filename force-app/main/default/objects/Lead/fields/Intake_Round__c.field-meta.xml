@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Intake_Round__c</fullName>
+    <label>Intake Round</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>false</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Round 1</fullName><default>false</default><label>Round 1</label></value>
+            <value><fullName>Round 2</fullName><default>false</default><label>Round 2</label></value>
+            <value><fullName>Round 3</fullName><default>false</default><label>Round 3</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

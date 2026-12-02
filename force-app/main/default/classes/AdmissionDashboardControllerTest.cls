@@ -1,33 +1,40 @@
 @isTest
 private class AdmissionDashboardControllerTest {
     @isTest
-    static void loadsDashboardMetrics() {
+    static void loadsFilteredAndUnfilteredAnalytics() {
         Account applicant = new Account(Name = 'BTU Test Applicant');
         insert applicant;
 
-        Lead enquiry = new Lead(
+        insert new Lead(
             FirstName = 'Aarav',
             LastName = 'Sharma',
-            Company = 'Individual',
-            Email = 'aarav.sharma.dashboardtest@example.com',
+            Company = 'BTU Applicant',
+            Email = 'aarav.btu.analytics@example.com',
             LeadSource = 'Web',
-            Status = 'Open - Not Contacted'
+            Status = 'Open - Not Contacted',
+            Campus__c = 'Main Campus',
+            Program_Track__c = 'MBA 2027',
+            Intake_Round__c = 'Round 1'
         );
-        insert enquiry;
 
         insert new IndividualApplication(
             AccountId = applicant.Id,
             Category = 'Education',
-            Status = 'Submitted'
+            Status = 'Submitted',
+            Campus__c = 'Main Campus',
+            Program_Track__c = 'MBA 2027',
+            Intake_Round__c = 'Round 1'
         );
 
         Test.startTest();
-        AdmissionDashboardController.DashboardPayload payload =
-            AdmissionDashboardController.getDashboardData();
+        AdmissionDashboardController.DashboardPayload allData =
+            AdmissionDashboardController.getDashboardData('ALL', 'ALL', 'ALL', 'ALL');
+        AdmissionDashboardController.DashboardPayload filteredData =
+            AdmissionDashboardController.getDashboardData('Main Campus', 'MBA 2027', 'Round 1', 'Web');
         Test.stopTest();
 
-        System.assertNotEquals(null, payload, 'Dashboard payload should not be null');
-        System.assert(payload.totalApplications >= 1, 'At least one application should be counted');
-        System.assert(payload.totalEnquiries >= 1, 'At least one lead enquiry should be counted');
+        System.assert(allData.totalApplications >= 1, 'Unfiltered apps expected');
+        System.assertEquals(1, filteredData.totalApplications, 'Filtered app expected');
+        System.assertEquals(1, filteredData.totalEnquiries, 'Filtered lead expected');
     }
 }

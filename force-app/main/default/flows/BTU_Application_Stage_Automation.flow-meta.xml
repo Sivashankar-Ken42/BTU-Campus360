@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <description>Routes IndividualApplication stage changes into automated admissions operational tasks.</description>
+    <decisions>
+        <name>Check_Application_Stage</name>
+        <label>Check Application Stage</label>
+        <locationX>314</locationX>
+        <locationY>287</locationY>
+        <defaultConnectorLabel>Other Stage</defaultConnectorLabel>
+        <rules>
+            <name>Is_Submitted</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Status</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue><stringValue>Submitted</stringValue></rightValue>
+            </conditions>
+            <connector><targetReference>Task_Verify_Docs</targetReference></connector>
+            <label>Submitted</label>
+        </rules>
+        <rules>
+            <name>Is_Admitted</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Status</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue><stringValue>Admitted</stringValue></rightValue>
+            </conditions>
+            <connector><targetReference>Task_Send_Offer_Letter</targetReference></connector>
+            <label>Admitted</label>
+        </rules>
+        <rules>
+            <name>Is_Enrolled</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Status</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue><stringValue>Enrolled</stringValue></rightValue>
+            </conditions>
+            <connector><targetReference>Task_Onboarding</targetReference></connector>
+            <label>Enrolled</label>
+        </rules>
+    </decisions>
+    <formulas>
+        <name>DueTwoDays</name>
+        <dataType>Date</dataType>
+        <expression>TODAY() + 2</expression>
+    </formulas>
+    <interviewLabel>BTU Application Stage Automation {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>BTU Application Stage Automation</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordCreates>
+        <name>Task_Verify_Docs</name>
+        <label>Task Verify Docs</label>
+        <locationX>50</locationX>
+        <locationY>395</locationY>
+        <inputAssignments><field>ActivityDate</field><value><elementReference>DueTwoDays</elementReference></value></inputAssignments>
+        <inputAssignments><field>OwnerId</field><value><elementReference>$Record.OwnerId</elementReference></value></inputAssignments>
+        <inputAssignments><field>Priority</field><value><stringValue>Normal</stringValue></value></inputAssignments>
+        <inputAssignments><field>Status</field><value><stringValue>Not Started</stringValue></value></inputAssignments>
+        <inputAssignments><field>Subject</field><value><stringValue>BTU Stage Action: Verify Transcripts &amp; Entrance Score</stringValue></value></inputAssignments>
+        <inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments>
+        <object>Task</object>
+    </recordCreates>
+    <recordCreates>
+        <name>Task_Send_Offer_Letter</name>
+        <label>Task Send Offer Letter</label>
+        <locationX>314</locationX>
+        <locationY>395</locationY>
+        <inputAssignments><field>ActivityDate</field><value><elementReference>DueTwoDays</elementReference></value></inputAssignments>
+        <inputAssignments><field>OwnerId</field><value><elementReference>$Record.OwnerId</elementReference></value></inputAssignments>
+        <inputAssignments><field>Priority</field><value><stringValue>High</stringValue></value></inputAssignments>
+        <inputAssignments><field>Status</field><value><stringValue>Not Started</stringValue></value></inputAssignments>
+        <inputAssignments><field>Subject</field><value><stringValue>BTU Stage Action: Issue Admission Offer &amp; Fee Link</stringValue></value></inputAssignments>
+        <inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments>
+        <object>Task</object>
+    </recordCreates>
+    <recordCreates>
+        <name>Task_Onboarding</name>
+        <label>Task Onboarding</label>
+        <locationX>578</locationX>
+        <locationY>395</locationY>
+        <inputAssignments><field>ActivityDate</field><value><elementReference>DueTwoDays</elementReference></value></inputAssignments>
+        <inputAssignments><field>OwnerId</field><value><elementReference>$Record.OwnerId</elementReference></value></inputAssignments>
+        <inputAssignments><field>Priority</field><value><stringValue>High</stringValue></value></inputAssignments>
+        <inputAssignments><field>Status</field><value><stringValue>Not Started</stringValue></value></inputAssignments>
+        <inputAssignments><field>Subject</field><value><stringValue>BTU Stage Action: Provision University ID &amp; Orientation</stringValue></value></inputAssignments>
+        <inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments>
+        <object>Task</object>
+    </recordCreates>
+    <start>
+        <locationX>188</locationX>
+        <locationY>0</locationY>
+        <connector><targetReference>Check_Application_Stage</targetReference></connector>
+        <object>IndividualApplication</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

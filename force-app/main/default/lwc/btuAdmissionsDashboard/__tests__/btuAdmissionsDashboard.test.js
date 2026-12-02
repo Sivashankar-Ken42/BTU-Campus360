@@ -4,22 +4,39 @@ import getDashboardData from '@salesforce/apex/AdmissionDashboardController.getD
 
 jest.mock(
     '@salesforce/apex/AdmissionDashboardController.getDashboardData',
-    () => ({
-        default: jest.fn()
-    }),
+    () => {
+        const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
+        return { default: createApexTestWireAdapter(jest.fn()) };
+    },
     { virtual: true }
 );
 
-const MOCK_PAYLOAD = {
-    totalApplications: 4,
-    totalEnquiries: 12,
+const MOCK_DATA = {
+    totalApplications: 48,
+    totalEnquiries: 60,
+    enrolledCount: 8,
+    admittedCount: 16,
     statusMetrics: [
-        { statusLabel: 'Submitted', count: 3, sharePercent: 75.0 },
-        { statusLabel: 'In Review', count: 1, sharePercent: 25.0 }
+        { label: 'Submitted', count: 10, sharePercent: 20.8 },
+        { label: 'Admitted', count: 8, sharePercent: 16.7 },
+        { label: 'Enrolled', count: 8, sharePercent: 16.7 }
     ],
     sourceMetrics: [
-        { leadSource: 'Web', count: 7 },
-        { leadSource: 'Phone Inquiry', count: 5 }
+        { label: 'Web', count: 25, sharePercent: 41.7 },
+        { label: 'Partner Referral', count: 15, sharePercent: 25.0 }
+    ],
+    programMetrics: [{ label: 'MBA 2027', count: 20, sharePercent: 41.7 }],
+    leadStatusMetrics: [{ label: 'Open - Not Contacted', count: 20, sharePercent: 33.3 }],
+    recentApplications: [
+        {
+            id: '0iT000000000001AAA',
+            name: 'IA-0001',
+            applicantName: 'Ananya Nair',
+            status: 'Enrolled',
+            campus: 'Main Campus',
+            program: 'MBA 2027',
+            roundName: 'Round 1'
+        }
     ]
 };
 
@@ -28,22 +45,20 @@ describe('c-btu-admissions-dashboard', () => {
         while (document.body.firstChild) {
             document.body.removeChild(document.body.firstChild);
         }
-        jest.clearAllMocks();
     });
 
-    it('renders BTU admissions KPIs and status breakdown', async () => {
-        getDashboardData.mockResolvedValue(MOCK_PAYLOAD);
-
+    it('renders SVG bar chart, donut chart, and applicant registry', async () => {
         const element = createElement('c-btu-admissions-dashboard', {
             is: BtuAdmissionsDashboard
         });
         document.body.appendChild(element);
 
-        await Promise.resolve();
+        getDashboardData.emit(MOCK_DATA);
         await Promise.resolve();
 
-        expect(element.shadowRoot.textContent).toContain('BTU Admissions Executive Hub');
-        expect(element.shadowRoot.textContent).toContain('Submitted');
-        expect(element.shadowRoot.textContent).toContain('Enquiries by Lead Source');
+        expect(element.shadowRoot.textContent).toContain('Student Admissions & Funnel Command Center');
+        expect(element.shadowRoot.querySelector('svg.btu-bar-svg')).not.toBeNull();
+        expect(element.shadowRoot.querySelector('svg.btu-donut-svg')).not.toBeNull();
+        expect(element.shadowRoot.textContent).toContain('Ananya Nair');
     });
 });
