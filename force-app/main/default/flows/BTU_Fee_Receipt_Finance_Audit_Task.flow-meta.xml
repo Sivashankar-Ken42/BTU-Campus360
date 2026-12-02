@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <description>Creates Finance Seat-Lock &amp; Receipt Audit Task when Tuition Fee Paid is recorded.</description>
+    <formulas>
+        <name>DueTomorrow</name>
+        <dataType>Date</dataType>
+        <expression>TODAY() + 1</expression>
+    </formulas>
+    <interviewLabel>BTU Fee Receipt Finance Audit Task {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>BTU Fee Receipt Finance Audit Task</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordCreates>
+        <name>Create_Finance_Seat_Lock_Task</name>
+        <label>Create Finance Seat Lock Task</label>
+        <locationX>176</locationX>
+        <locationY>287</locationY>
+        <inputAssignments><field>ActivityDate</field><value><elementReference>DueTomorrow</elementReference></value></inputAssignments>
+        <inputAssignments><field>OwnerId</field><value><elementReference>$Record.OwnerId</elementReference></value></inputAssignments>
+        <inputAssignments><field>Priority</field><value><stringValue>High</stringValue></value></inputAssignments>
+        <inputAssignments><field>Status</field><value><stringValue>Not Started</stringValue></value></inputAssignments>
+        <inputAssignments><field>Subject</field><value><stringValue>BTU Finance Desk: Issue Fee Receipt &amp; Confirm Seat Lock</stringValue></value></inputAssignments>
+        <inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments>
+        <object>Task</object>
+    </recordCreates>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector><targetReference>Create_Finance_Seat_Lock_Task</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Application_Fee_Status__c</field>
+            <operator>EqualTo</operator>
+            <value><stringValue>Paid</stringValue></value>
+        </filters>
+        <filters>
+            <field>Tuition_Fee_Paid__c</field>
+            <operator>GreaterThan</operator>
+            <value><numberValue>0.0</numberValue></value>
+        </filters>
+        <object>IndividualApplication</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

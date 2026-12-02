@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Executive Analytics &amp; Student Funnel Command Center</description>
+    <flexiPage>BTU_Command_Center</flexiPage>
+    <label>BTU Command Center</label>
+    <motif>Custom24: Building</motif>
+</CustomTab>

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <assignments>
+        <name>Assign_Dean_Scholarship</name>
+        <label>Assign Dean Scholarship</label>
+        <locationX>50</locationX>
+        <locationY>395</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Scholarship_Tier__c</assignToReference>
+            <operator>Assign</operator>
+            <value><stringValue>Dean Chancellor (50%)</stringValue></value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>$Record.Scholarship_Amount__c</assignToReference>
+            <operator>Assign</operator>
+            <value><numberValue>150000.0</numberValue></value>
+        </assignmentItems>
+    </assignments>
+    <assignments>
+        <name>Assign_Gold_Scholarship</name>
+        <label>Assign Gold Scholarship</label>
+        <locationX>314</locationX>
+        <locationY>395</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Scholarship_Tier__c</assignToReference>
+            <operator>Assign</operator>
+            <value><stringValue>Gold Merit (25%)</stringValue></value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>$Record.Scholarship_Amount__c</assignToReference>
+            <operator>Assign</operator>
+            <value><numberValue>75000.0</numberValue></value>
+        </assignmentItems>
+    </assignments>
+    <assignments>
+        <name>Assign_Silver_Scholarship</name>
+        <label>Assign Silver Scholarship</label>
+        <locationX>578</locationX>
+        <locationY>395</locationY>
+        <assignmentItems>
+            <assignToReference>$Record.Scholarship_Tier__c</assignToReference>
+            <operator>Assign</operator>
+            <value><stringValue>Silver Merit (15%)</stringValue></value>
+        </assignmentItems>
+        <assignmentItems>
+            <assignToReference>$Record.Scholarship_Amount__c</assignToReference>
+            <operator>Assign</operator>
+            <value><numberValue>40000.0</numberValue></value>
+        </assignmentItems>
+    </assignments>
+    <decisions>
+        <name>Evaluate_Entrance_Score</name>
+        <label>Evaluate Entrance Score</label>
+        <locationX>314</locationX>
+        <locationY>287</locationY>
+        <defaultConnectorLabel>Standard Entry</defaultConnectorLabel>
+        <rules>
+            <name>Score_95_Plus</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Entrance_Percentile__c</leftValueReference>
+                <operator>GreaterThanOrEqualTo</operator>
+                <rightValue><numberValue>95.0</numberValue></rightValue>
+            </conditions>
+            <connector><targetReference>Assign_Dean_Scholarship</targetReference></connector>
+            <label>95+ Percentile</label>
+        </rules>
+        <rules>
+            <name>Score_88_Plus</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Entrance_Percentile__c</leftValueReference>
+                <operator>GreaterThanOrEqualTo</operator>
+                <rightValue><numberValue>88.0</numberValue></rightValue>
+            </conditions>
+            <connector><targetReference>Assign_Gold_Scholarship</targetReference></connector>
+            <label>88+ Percentile</label>
+        </rules>
+        <rules>
+            <name>Score_80_Plus</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Entrance_Percentile__c</leftValueReference>
+                <operator>GreaterThanOrEqualTo</operator>
+                <rightValue><numberValue>80.0</numberValue></rightValue>
+            </conditions>
+            <connector><targetReference>Assign_Silver_Scholarship</targetReference></connector>
+            <label>80+ Percentile</label>
+        </rules>
+    </decisions>
+    <description>Fast field-update automation awarding merit scholarships from Entrance_Percentile__c.</description>
+    <interviewLabel>BTU Auto Merit Scholarship Evaluation {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>BTU Auto Merit Scholarship Evaluation</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>188</locationX>
+        <locationY>0</locationY>
+        <connector><targetReference>Evaluate_Entrance_Score</targetReference></connector>
+        <object>IndividualApplication</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+    <status>Active</status>
+</Flow>

@@ -1,53 +1,47 @@
 <template>
     <div class="btu-shell">
-        <!-- Executive Dark Navy Banner -->
+        <!-- Top Executive Command Header -->
         <div class="btu-banner">
-            <div class="btu-banner-left">
-                <span class="btu-kicker">BENGALURU TECH UNIVERSITY | ADMISSIONS INTELLIGENCE</span>
-                <h1 class="btu-title">Student Admissions &amp; Funnel Command Center</h1>
-                <p class="btu-subtitle">Academic Intake 2027-28 | Live Multi-Stage Telemetry &amp; Cohort Analytics</p>
+            <div>
+                <span class="btu-kicker">BENGALURU TECH UNIVERSITY | ENTERPRISE ADMISSIONS SUITE</span>
+                <h1 class="btu-title">Student Funnel, Revenue &amp; Merit Command Center</h1>
+                <p class="btu-subtitle">AY 2027-28 Cohort | Avg Entrance Score: {avgPercentile}%ile | Open Automation SLA Tasks: {openTasksCount}</p>
             </div>
             <div class="btu-banner-actions">
-                <lightning-button
-                    label="Reset Filters"
-                    icon-name="utility:clear"
-                    variant="neutral"
-                    onclick={handleResetAll}
-                    class="slds-m-right_x-small">
-                </lightning-button>
-                <lightning-button
-                    label="Sync Live Data"
-                    icon-name="utility:refresh"
-                    variant="brand"
-                    onclick={handleRefresh}>
-                </lightning-button>
+                <lightning-button label="+ New Enquiry" variant="neutral" onclick={openLeadModal} class="slds-m-right_xx-small"></lightning-button>
+                <lightning-button label="+ New Application" variant="neutral" onclick={openAppModal} class="slds-m-right_xx-small"></lightning-button>
+                <lightning-button label="Reset" icon-name="utility:clear" variant="neutral" onclick={handleResetAll} class="slds-m-right_xx-small"></lightning-button>
+                <lightning-button label="Sync Live" icon-name="utility:refresh" variant="brand" onclick={handleRefresh}></lightning-button>
             </div>
         </div>
 
-        <!-- Multi-Dimensional Filter Control Bar -->
+        <!-- 6-Control Server & Instant Filter Bar -->
         <div class="btu-filter-bar">
             <div class="slds-grid slds-wrap slds-gutters_x-small">
                 <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12">
                     <lightning-combobox label="Campus" value={selectedCampus} options={campusOptions} onchange={handleCampusChange}></lightning-combobox>
                 </div>
-                <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12">
                     <lightning-combobox label="Program Track" value={selectedProgram} options={programOptions} onchange={handleProgramChange}></lightning-combobox>
                 </div>
                 <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12">
                     <lightning-combobox label="Intake Round" value={selectedRound} options={roundOptions} onchange={handleRoundChange}></lightning-combobox>
                 </div>
                 <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12">
-                    <lightning-combobox label="Lead Source" value={selectedSource} options={sourceOptions} onchange={handleSourceChange}></lightning-combobox>
+                    <lightning-combobox label="Lead Channel" value={selectedSource} options={sourceOptions} onchange={handleSourceChange}></lightning-combobox>
                 </div>
-                <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
-                    <lightning-input type="search" label="Search Stage / Applicant" placeholder="Type stage, name, or channel..." value={searchTerm} onchange={handleSearchChange}></lightning-input>
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12">
+                    <lightning-combobox label="Scholarship Tier" value={selectedScholarship} options={scholarshipOptions} onchange={handleScholarshipChange}></lightning-combobox>
+                </div>
+                <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12">
+                    <lightning-input type="search" label="Instant Search" placeholder="Student, stage..." value={searchTerm} onchange={handleSearchChange}></lightning-input>
                 </div>
             </div>
         </div>
 
         <template if:true={isLoading}>
             <div class="slds-p-vertical_xx-large slds-align_absolute-center">
-                <lightning-spinner alternative-text="Loading admissions analytics" size="medium"></lightning-spinner>
+                <lightning-spinner alternative-text="Syncing telemetry" size="medium"></lightning-spinner>
             </div>
         </template>
 
@@ -58,207 +52,219 @@
         </template>
 
         <template if:true={hasData}>
-            <!-- 5 Executive KPI Tiles -->
+            <!-- 6 Executive KPI Cards -->
             <div class="btu-kpi-grid">
                 <div class="btu-kpi-tile accent-indigo">
-                    <span class="kpi-title">TOTAL ENQUIRIES (LEADS)</span>
+                    <span class="kpi-title">ENQUIRIES (LEADS)</span>
                     <div class="kpi-value">{totalEnquiries}</div>
-                    <span class="kpi-foot">Pre-application prospect pool</span>
+                    <span class="kpi-foot">App-to-Lead Ratio: {conversionRatio}%</span>
                 </div>
                 <div class="btu-kpi-tile accent-blue">
                     <span class="kpi-title">APPLICATIONS</span>
                     <div class="kpi-value">{totalApplications}</div>
-                    <span class="kpi-foot">Active IndividualApplication records</span>
+                    <span class="kpi-foot">Avg Entrance: {avgPercentile}%ile</span>
                 </div>
                 <div class="btu-kpi-tile accent-emerald">
-                    <span class="kpi-title">OFFERS &amp; ADMITS</span>
+                    <span class="kpi-title">ADMITTED / OFFERS</span>
                     <div class="kpi-value">{admittedCount}</div>
-                    <span class="kpi-foot">Admitted + Enrolled candidates</span>
+                    <span class="kpi-foot">Decision &amp; Offer pipeline</span>
                 </div>
                 <div class="btu-kpi-tile accent-teal">
-                    <span class="kpi-title">ENROLLED COHORT</span>
+                    <span class="kpi-title">ENROLLED SEATS</span>
                     <div class="kpi-value">{enrolledCount}</div>
-                    <span class="kpi-foot">Yield Rate: {yieldRate}% of apps</span>
+                    <span class="kpi-foot">Cohort Yield: {yieldRate}%</span>
+                </div>
+                <div class="btu-kpi-tile accent-purple">
+                    <span class="kpi-title">TUITION COLLECTED</span>
+                    <div class="kpi-value">{formattedTuition}</div>
+                    <span class="kpi-foot">Verified fee receipts</span>
                 </div>
                 <div class="btu-kpi-tile accent-amber">
-                    <span class="kpi-title">APP-TO-LEAD RATIO</span>
-                    <div class="kpi-value">{conversionRatio}%</div>
-                    <span class="kpi-foot">Scope: {activeScopeLabel}</span>
+                    <span class="kpi-title">MERIT SCHOLARSHIPS</span>
+                    <div class="kpi-value">{formattedScholarship}</div>
+                    <span class="kpi-foot">{scholarshipWinners} Merit Scholars</span>
                 </div>
             </div>
 
-            <!-- Visual Charts Row: SVG Stage Bar Graph + SVG Lead Channel Donut -->
+            <!-- CHART ROW 1: Interactive Stage Column Chart + SVG Admissions Conversion Funnel -->
             <div class="slds-grid slds-wrap slds-gutters slds-m-top_medium">
-                <!-- Left: SVG Column Chart for All Application Stages -->
                 <div class="slds-col slds-size_1-of-1 slds-large-size_7-of-12 slds-m-bottom_medium">
                     <div class="btu-card">
                         <div class="btu-card-header">
                             <div>
-                                <h2 class="btu-card-heading">Application Volume by Stage (Interactive SVG Graph)</h2>
-                                <p class="btu-card-sub">Click a stage pill or bar to isolate stage records</p>
+                                <h2 class="btu-card-heading">Application Stage Distribution (Interactive SVG Column Graph)</h2>
+                                <p class="btu-card-sub">Click any column or stage chip to filter the live student registry below</p>
                             </div>
-                            <span class="btu-count-pill">{statusChartBars.length} Stages</span>
+                            <span class="btu-count-pill">{statusChartBars.length} Active Stages</span>
                         </div>
-
-                        <!-- Stage Filter Chips -->
                         <div class="btu-chip-strip">
-                            <button class={allStageBtnClass} onclick={handleClearStatus}>All Stages ({totalApplications})</button>
+                            <button class={allStageBtnClass} onclick={handleClearStatus}>All ({totalApplications})</button>
                             <template for:each={statusChartBars} for:item="st">
                                 <button key={st.label} data-status={st.label} class={st.chipClass} onclick={handleToggleStatus}>
                                     {st.label} ({st.count})
                                 </button>
                             </template>
                         </div>
-
-                        <!-- Native SVG Bar Graph -->
                         <template if:true={hasStatusBars}>
                             <div class="btu-svg-wrap">
-                                <svg viewBox="0 0 640 230" class="btu-bar-svg" role="img" aria-label="Application Stages Bar Graph">
-                                    <line x1="35" y1="20" x2="620" y2="20" class="svg-grid-line"></line>
-                                    <line x1="35" y1="95" x2="620" y2="95" class="svg-grid-line"></line>
-                                    <line x1="35" y1="170" x2="620" y2="170" class="svg-axis-line"></line>
+                                <svg viewBox="0 0 650 235" class="btu-bar-svg">
+                                    <line x1="35" y1="25" x2="630" y2="25" class="svg-grid-line"></line>
+                                    <line x1="35" y1="100" x2="630" y2="100" class="svg-grid-line"></line>
+                                    <line x1="35" y1="175" x2="630" y2="175" class="svg-axis-line"></line>
                                     <template for:each={statusChartBars} for:item="bar">
                                         <g key={bar.label} class="svg-bar-group" data-status={bar.label} onclick={handleToggleStatus}>
-                                            <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} rx="5" fill={bar.color}></rect>
+                                            <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} rx="6" fill={bar.color}></rect>
                                             <text x={bar.labelX} y={bar.valY} text-anchor="middle" class="svg-bar-val">{bar.count}</text>
-                                            <text x={bar.labelX} y="190" text-anchor="middle" class="svg-bar-lbl">{bar.shortLabel}</text>
-                                            <text x={bar.labelX} y="206" text-anchor="middle" class="svg-bar-pct">{bar.sharePercent}%</text>
+                                            <text x={bar.labelX} y="194" text-anchor="middle" class="svg-bar-lbl">{bar.shortLabel}</text>
+                                            <text x={bar.labelX} y="210" text-anchor="middle" class="svg-bar-pct">{bar.sharePercent}%</text>
                                         </g>
                                     </template>
                                 </svg>
                             </div>
                         </template>
-                        <template if:false={hasStatusBars}>
-                            <div class="btu-empty">No application stages match the active criteria.</div>
-                        </template>
                     </div>
                 </div>
 
-                <!-- Right: SVG Donut Chart for Lead Acquisition Channels -->
+                <!-- Right: SVG Horizontal Conversion Funnel -->
                 <div class="slds-col slds-size_1-of-1 slds-large-size_5-of-12 slds-m-bottom_medium">
                     <div class="btu-card">
                         <div class="btu-card-header">
                             <div>
-                                <h2 class="btu-card-heading">Enquiry Channels Mix</h2>
-                                <p class="btu-card-sub">Lead source distribution across {totalEnquiries} enquiries</p>
+                                <h2 class="btu-card-heading">Admissions Lifecycle Funnel</h2>
+                                <p class="btu-card-sub">End-to-end prospect to enrolled conversion velocity</p>
                             </div>
-                            <span class="btu-count-pill">{donutSegments.length} Channels</span>
+                            <span class="btu-count-pill">Funnel SVG</span>
                         </div>
-
-                        <template if:true={hasSourceRows}>
-                            <div class="btu-donut-layout">
-                                <div class="btu-donut-box">
-                                    <svg viewBox="0 0 42 42" class="btu-donut-svg">
-                                        <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#eef2f6" stroke-width="5"></circle>
-                                        <template for:each={donutSegments} for:item="seg">
-                                            <circle
-                                                key={seg.label}
-                                                cx="21"
-                                                cy="21"
-                                                r="15.915"
-                                                fill="transparent"
-                                                stroke={seg.color}
-                                                stroke-width="5"
-                                                stroke-dasharray={seg.dashArray}
-                                                stroke-dashoffset={seg.dashOffset}>
-                                            </circle>
-                                        </template>
-                                        <text x="21" y="20" text-anchor="middle" class="donut-total-num">{totalEnquiries}</text>
-                                        <text x="21" y="25" text-anchor="middle" class="donut-total-lbl">LEADS</text>
-                                    </svg>
-                                </div>
-                                <div class="btu-legend-box">
-                                    <template for:each={donutSegments} for:item="seg">
-                                        <div key={seg.label} class="btu-legend-row">
-                                            <span class="btu-dot" style={seg.dotStyle}></span>
-                                            <span class="btu-leg-name">{seg.label}</span>
-                                            <span class="btu-leg-val">{seg.count} ({seg.sharePercent}%)</span>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-                        </template>
-                        <template if:false={hasSourceRows}>
-                            <div class="btu-empty">No lead sources match the active criteria.</div>
-                        </template>
+                        <svg viewBox="0 0 420 225" class="btu-funnel-svg">
+                            <template for:each={funnelSteps} for:item="step">
+                                <g key={step.stage}>
+                                    <rect x={step.x} y={step.y} width={step.width} height="32" rx="6" fill={step.color}></rect>
+                                    <text x="210" y={step.textY} text-anchor="middle" class="funnel-txt">{step.stage}: {step.value} ({step.pct}%)</text>
+                                </g>
+                            </template>
+                        </svg>
                     </div>
                 </div>
             </div>
 
-            <!-- Secondary Breakdown Row: Program Demand + Lead Stage Funnel -->
+            <!-- CHART ROW 2: SVG Lead Channel Donut + SVG Intake Round Area Trend + Program/Campus Split -->
             <div class="slds-grid slds-wrap slds-gutters">
-                <div class="slds-col slds-size_1-of-1 slds-large-size_6-of-12 slds-m-bottom_medium">
+                <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12 slds-m-bottom_medium">
                     <div class="btu-card">
                         <div class="btu-card-header">
-                            <h2 class="btu-card-heading">Applications by Academic Program</h2>
-                            <span class="btu-count-pill">Program Demand</span>
+                            <h2 class="btu-card-heading">Lead Acquisition Channels</h2>
+                            <span class="btu-count-pill">{totalEnquiries} Leads</span>
+                        </div>
+                        <div class="btu-donut-layout">
+                            <div class="btu-donut-box">
+                                <svg viewBox="0 0 42 42" class="btu-donut-svg">
+                                    <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#eef2f6" stroke-width="5.5"></circle>
+                                    <template for:each={donutSegments} for:item="seg">
+                                        <circle key={seg.label} cx="21" cy="21" r="15.915" fill="transparent" stroke={seg.color} stroke-width="5.5" stroke-dasharray={seg.dashArray} stroke-dashoffset={seg.dashOffset}></circle>
+                                    </template>
+                                    <text x="21" y="20" text-anchor="middle" class="donut-total-num">{totalEnquiries}</text>
+                                    <text x="21" y="25" text-anchor="middle" class="donut-total-lbl">PROSPECTS</text>
+                                </svg>
+                            </div>
+                            <div class="btu-legend-box">
+                                <template for:each={donutSegments} for:item="seg">
+                                    <div key={seg.label} class="btu-legend-row">
+                                        <span class="btu-dot" style={seg.dotStyle}></span>
+                                        <span class="btu-leg-name">{seg.label}</span>
+                                        <span class="btu-leg-val">{seg.count} ({seg.sharePercent}%)</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Middle: SVG Intake Round Trend Area/Line Chart + Campus Bars -->
+                <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12 slds-m-bottom_medium">
+                    <div class="btu-card">
+                        <div class="btu-card-header">
+                            <h2 class="btu-card-heading">Intake Round Velocity &amp; Campus Split</h2>
+                            <span class="btu-count-pill">Trend SVG</span>
+                        </div>
+                        <svg viewBox="0 0 360 125" class="btu-trend-svg">
+                            <line x1="30" y1="95" x2="330" y2="95" class="svg-axis-line"></line>
+                            <polygon points={roundAreaPoints} fill="rgba(37, 99, 235, 0.14)"></polygon>
+                            <polyline points={roundLinePoints} fill="none" stroke="#2563eb" stroke-width="3"></polyline>
+                            <template for:each={roundPlotNodes} for:item="pt">
+                                <g key={pt.label}>
+                                    <circle cx={pt.x} cy={pt.y} r="5" fill="#1d4ed8"></circle>
+                                    <text x={pt.x} y={pt.valY} text-anchor="middle" class="svg-bar-val">{pt.count}</text>
+                                    <text x={pt.x} y="114" text-anchor="middle" class="svg-bar-lbl">{pt.label}</text>
+                                </g>
+                            </template>
+                        </svg>
+                        <div class="slds-m-top_small">
+                            <template for:each={campusRows} for:item="cmp">
+                                <div key={cmp.label} class="btu-prog-row">
+                                    <div class="slds-grid slds-grid_align-spread">
+                                        <span class="btu-row-strong">{cmp.label}</span>
+                                        <span class="btu-row-muted">{cmp.count} ({cmp.sharePercent}%)</span>
+                                    </div>
+                                    <div class="btu-track"><div class="btu-fill-teal" style={cmp.barStyle}></div></div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Academic Program Demand + Merit Scholarship Breakdown -->
+                <div class="slds-col slds-size_1-of-1 slds-large-size_4-of-12 slds-m-bottom_medium">
+                    <div class="btu-card">
+                        <div class="btu-card-header">
+                            <h2 class="btu-card-heading">Program Demand &amp; Merit Tiers</h2>
+                            <span class="btu-count-pill">Programs</span>
                         </div>
                         <template for:each={programRows} for:item="prog">
                             <div key={prog.label} class="btu-prog-row">
-                                <div class="slds-grid slds-grid_align-spread slds-m-bottom_xxx-small">
+                                <div class="slds-grid slds-grid_align-spread">
                                     <span class="btu-row-strong">{prog.label}</span>
-                                    <span class="btu-row-muted">{prog.count} apps ({prog.sharePercent}%)</span>
+                                    <span class="btu-row-muted">{prog.count} ({prog.sharePercent}%)</span>
                                 </div>
-                                <div class="btu-track">
-                                    <div class="btu-fill-blue" style={prog.barStyle}></div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                <div class="slds-col slds-size_1-of-1 slds-large-size_6-of-12 slds-m-bottom_medium">
-                    <div class="btu-card">
-                        <div class="btu-card-header">
-                            <h2 class="btu-card-heading">Lead Lifecycle Stages</h2>
-                            <span class="btu-count-pill">Counselling Pipeline</span>
-                        </div>
-                        <template for:each={leadStatusRows} for:item="lst">
-                            <div key={lst.label} class="btu-prog-row">
-                                <div class="slds-grid slds-grid_align-spread slds-m-bottom_xxx-small">
-                                    <span class="btu-row-strong">{lst.label}</span>
-                                    <span class="btu-row-muted">{lst.count} leads ({lst.sharePercent}%)</span>
-                                </div>
-                                <div class="btu-track">
-                                    <div class="btu-fill-teal" style={lst.barStyle}></div>
-                                </div>
+                                <div class="btu-track"><div class="btu-fill-blue" style={prog.barStyle}></div></div>
                             </div>
                         </template>
                     </div>
                 </div>
             </div>
 
-            <!-- Live Applicant Registry Table -->
+            <!-- Live Applicant Registry with Merit, Score & Tuition Columns -->
             <div class="btu-card slds-m-top_xx-small">
                 <div class="btu-card-header">
                     <div>
-                        <h2 class="btu-card-heading">Live Student Application Registry</h2>
-                        <p class="btu-card-sub">Filtered real-time applicant records across campuses and stages</p>
+                        <h2 class="btu-card-heading">Live Student Application, Merit &amp; Fee Registry</h2>
+                        <p class="btu-card-sub">Showing real-time filtered applicants | Scope: {activeScopeLabel}</p>
                     </div>
-                    <span class="btu-count-pill">{filteredRecentApps.length} Shown</span>
+                    <span class="btu-count-pill">{filteredRecentApps.length} Records</span>
                 </div>
                 <div class="slds-scrollable_x">
-                    <table class="slds-table slds-table_cell-buffer slds-table_bordered btu-reg-table">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered">
                         <thead>
                             <tr>
-                                <th scope="col">Application #</th>
+                                <th scope="col">App ID</th>
                                 <th scope="col">Student Account</th>
-                                <th scope="col">Program Track</th>
+                                <th scope="col">Program</th>
                                 <th scope="col">Campus</th>
-                                <th scope="col">Round</th>
-                                <th scope="col">Current Stage</th>
+                                <th scope="col">Score (%ile)</th>
+                                <th scope="col">Merit Scholarship</th>
+                                <th scope="col">Tuition Paid</th>
+                                <th scope="col">Stage</th>
                             </tr>
                         </thead>
                         <tbody>
                             <template for:each={filteredRecentApps} for:item="app">
                                 <tr key={app.id}>
-                                    <td>
-                                        <a href={app.recordUrl} class="btu-link">{app.name}</a>
-                                    </td>
+                                    <td><a href={app.recordUrl} class="btu-link">{app.name}</a></td>
                                     <td class="btu-row-strong">{app.applicantName}</td>
                                     <td>{app.program}</td>
                                     <td>{app.campus}</td>
-                                    <td>{app.roundName}</td>
+                                    <td><strong>{app.percentile}%</strong></td>
+                                    <td><span class={app.scholBadge}>{app.scholarshipTier}</span></td>
+                                    <td>{app.formattedFee}</td>
                                     <td><span class={app.badgeClass}>{app.status}</span></td>
                                 </tr>
                             </template>
@@ -266,6 +272,53 @@
                     </table>
                 </div>
             </div>
+        </template>
+
+        <!-- Quick New Enquiry Modal -->
+        <template if:true={showLeadModal}>
+            <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-text-heading_medium">Register New Admissions Enquiry (Triggers SLA Flow)</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-input label="First Name" value={leadForm.firstName} data-field="firstName" onchange={handleLeadInput}></lightning-input>
+                        <lightning-input label="Last Name" value={leadForm.lastName} data-field="lastName" onchange={handleLeadInput} required></lightning-input>
+                        <lightning-input type="email" label="Email" value={leadForm.email} data-field="email" onchange={handleLeadInput} required></lightning-input>
+                        <lightning-combobox label="Campus" value={leadForm.campus} options={modalCampusOptions} data-field="campus" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-combobox label="Program Track" value={leadForm.program} options={modalProgramOptions} data-field="program" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-input type="number" label="Entrance Score (%ile)" value={leadForm.score} step="0.1" data-field="score" onchange={handleLeadInput}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Save Enquiry" variant="brand" onclick={submitQuickLead}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Quick New Application Modal -->
+        <template if:true={showAppModal}>
+            <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <h2 class="slds-text-heading_medium">Create Student Application (Triggers Auto-Scholarship &amp; Finance Flows)</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-input label="Student Full Name" value={appForm.studentName} data-field="studentName" onchange={handleAppInput} required></lightning-input>
+                        <lightning-combobox label="Campus" value={appForm.campus} options={modalCampusOptions} data-field="campus" onchange={handleAppInput}></lightning-combobox>
+                        <lightning-combobox label="Program Track" value={appForm.program} options={modalProgramOptions} data-field="program" onchange={handleAppInput}></lightning-combobox>
+                        <lightning-input type="number" label="Entrance Percentile (80+ Silver, 88+ Gold, 95+ Dean 50%)" value={appForm.percentile} step="0.1" data-field="percentile" onchange={handleAppInput}></lightning-input>
+                        <lightning-input type="number" label="Initial Tuition Paid (INR)" value={appForm.feePaid} data-field="feePaid" onchange={handleAppInput}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Submit Application" variant="brand" onclick={submitQuickApp}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
         </template>
     </div>
 </template>
