@@ -641,11 +641,11 @@
         <!-- Quick Lead Modal -->
         <template if:true={showLeadModal}>
             <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
-                <div class="slds-modal__container">
+                <div class="slds-modal__container" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
                     <header class="slds-modal__header">
                         <h2 class="slds-text-heading_medium">New Admissions Lead</h2>
                     </header>
-                    <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-modal__content slds-p-around_medium" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
                         <lightning-input label="First Name" value={leadForm.firstName} data-field="firstName" onchange={handleLeadInput}></lightning-input>
                         <lightning-input label="Last Name" value={leadForm.lastName} data-field="lastName" onchange={handleLeadInput} required></lightning-input>
                         <lightning-input type="email" label="Email" value={leadForm.email} data-field="email" onchange={handleLeadInput} required></lightning-input>
@@ -669,11 +669,11 @@
         <!-- Quick Application Modal -->
         <template if:true={showAppModal}>
             <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
-                <div class="slds-modal__container">
+                <div class="slds-modal__container" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
                     <header class="slds-modal__header">
                         <h2 class="slds-text-heading_medium">New Student Application</h2>
                     </header>
-                    <div class="slds-modal__content slds-p-around_medium">
+                    <div class="slds-modal__content slds-p-around_medium" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
                         <lightning-input label="Student Full Name" value={appForm.studentName} data-field="studentName" onchange={handleAppInput} required></lightning-input>
                         <lightning-combobox label="Student Stage" value={appForm.stage} options={modalStageOptions} data-field="stage" onchange={handleAppInput}></lightning-combobox>
                         <lightning-combobox label="Course / Program" value={appForm.program} options={modalProgramOptions} data-field="program" onchange={handleAppInput}></lightning-combobox>
@@ -689,4 +689,171 @@
             <div class="slds-backdrop slds-backdrop_open"></div>
         </template>
     </div>
+
+
+<section class="slds-card slds-m-top_medium btu-analytics-shell" data-id="btu-monthly-daily-analytics">
+    <div class="btu-analytics-header">
+        <div>
+            <h2 class="btu-analytics-title">Monthly Lead Analysis &amp; 2026 Daily Heatmap (53 Weeks x 7 Days)</h2>
+            <p class="btu-analytics-subtitle">
+                Live view: <strong>{activeTimeFilterLabel}</strong> | Latest record timestamp: <strong>{dailyLeadHeatmap.lastSyncText}</strong>
+            </p>
+        </div>
+        <div class="btu-analytics-actions">
+            <button type="button" class="slds-button slds-button_brand" onclick={handleRefreshLiveTimeData}>Refresh Live Data</button>
+            <button type="button" class="slds-button slds-button_neutral" onclick={handleClearLeadTimeFilter}>Clear Filter</button>
+        </div>
+    </div>
+    <div class="slds-card__body slds-p-around_medium">
+        <div class="slds-grid slds-wrap slds-gutters_medium">
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_5-of-12">
+                <div class="btu-trend-card">
+                    <div class="btu-trend-kpis">
+                        <div class="btu-trend-kpi">
+                            <span class="btu-dot btu-dot-cyan"></span>
+                            <span class="btu-trend-num">{monthlyLineChartData.sumTotal}</span>
+                            <span class="btu-trend-lbl">Total</span>
+                        </div>
+                        <div class="btu-trend-kpi">
+                            <span class="btu-dot btu-dot-blue"></span>
+                            <span class="btu-trend-num">{monthlyLineChartData.sumEngaged}</span>
+                            <span class="btu-trend-lbl">Engaged</span>
+                        </div>
+                        <div class="btu-trend-kpi">
+                            <span class="btu-dot btu-dot-emerald"></span>
+                            <span class="btu-trend-num">{monthlyLineChartData.sumQualified}</span>
+                            <span class="btu-trend-lbl">Qualified</span>
+                        </div>
+                    </div>
+                    <svg class="btu-line-svg" viewBox="0 0 460 165" role="img" aria-label="Monthly Leads Smooth Trend">
+                    <defs>
+                        <linearGradient id="btuTotalGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.24"></stop>
+                            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.01"></stop>
+                        </linearGradient>
+                        <linearGradient id="btuEngagedGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#2563eb" stop-opacity="0.16"></stop>
+                            <stop offset="100%" stop-color="#2563eb" stop-opacity="0.0"></stop>
+                        </linearGradient>
+                    </defs>
+                    <line x1="44" y1="24" x2="416" y2="24" class="btu-grid-line"></line>
+                    <line x1="44" y1="63" x2="416" y2="63" class="btu-grid-line"></line>
+                    <line x1="44" y1="102" x2="416" y2="102" class="btu-grid-line"></line>
+                    <line x1="44" y1="142" x2="416" y2="142" class="btu-grid-line btu-base-line"></line>
+                    <path d={monthlyLineChartData.totalAreaPath} fill="url(#btuTotalGrad)"></path>
+                    <path d={monthlyLineChartData.engagedAreaPath} fill="url(#btuEngagedGrad)"></path>
+                    <path d={monthlyLineChartData.totalPath} class="btu-line-cyan" fill="none"></path>
+                    <path d={monthlyLineChartData.engagedPath} class="btu-line-blue" fill="none"></path>
+                    <path d={monthlyLineChartData.qualifiedPath} class="btu-line-emerald" fill="none"></path>
+                    <template for:each={monthlyLineChartData.pointsTotal} for:item="pt">
+                        <g key={pt.key}>
+                            <circle cx={pt.x} cy={pt.y} r="5" class="btu-pt-cyan"></circle>
+                            <text x={pt.x} y={pt.labelY} text-anchor="middle" class="btu-pt-val">{pt.count}</text>
+                        </g>
+                    </template>
+                    <template for:each={monthlyLineChartData.pointsEngaged} for:item="pe">
+                        <circle key={pe.key} cx={pe.x} cy={pe.y} r="3.8" class="btu-pt-blue"></circle>
+                    </template>
+                    <template for:each={monthlyLineChartData.pointsQualified} for:item="pq">
+                        <circle key={pq.key} cx={pq.x} cy={pq.y} r="3.5" class="btu-pt-emerald"></circle>
+                    </template>
+                </svg>
+                    <div class="btu-month-pills">
+                        <template for:each={monthlyLeadAnalysis} for:item="m">
+                            <button type="button" key={m.key} class={m.cardClass} data-month={m.key} title={m.latestFormatted} onclick={handleSelectLeadMonth}>
+                                <span class="btu-pill-m">{m.label}</span>
+                                <span class="btu-pill-c">{m.count} ({m.convPct}%)</span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_7-of-12">
+                <div class="btu-y26-card">
+                    <div class="btu-heatmap-top">
+                        <span><strong>{dailyLeadHeatmap.totalLeadsInWindow}</strong> leads across Sep 1 - Dec 9, 2026 (min 1/day; 0 after Dec 9)</span>
+                        <span>Active days: <strong>{dailyLeadHeatmap.activeDaysCount}</strong></span>
+                    </div>
+                    <div class="btu-y26-wrap">
+                        <div class="btu-y26-months">
+                            <template for:each={dailyLeadHeatmap.monthHeaders} for:item="mh">
+                                <span key={mh.key} class="btu-y26-month-lbl" style={mh.style}>{mh.label}</span>
+                            </template>
+                        </div>
+                        <div class="btu-y26-body">
+                            <div class="btu-y26-weekdays">
+                                <template for:each={dailyLeadHeatmap.weekdayLabels} for:item="wd">
+                                    <span key={wd} class="btu-y26-wd-lbl">{wd}</span>
+                                </template>
+                            </div>
+                            <div class="btu-y26-grid">
+                                <template for:each={dailyLeadHeatmap.cells} for:item="c">
+                                    <template if:true={c.isPad}>
+                                        <span key={c.slotKey} class={c.cellClass}></span>
+                                    </template>
+                                    <template if:false={c.isPad}>
+                                        <button type="button" key={c.slotKey} class={c.cellClass} data-date={c.dateKey} title={c.title} onclick={handleSelectLeadDate}></button>
+                                    </template>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="btu-heatmap-footer">
+                        <span class="btu-y26-note">2026 (365 days, Thu Jan 1 - Thu Dec 31) | Updated: <strong>{dailyLeadHeatmap.lastSyncText}</strong></span>
+                        <div class="btu-legend-row">
+                            <span>Less</span>
+                            <span class="btu-sq-mini btu-y26-l0"></span>
+                            <span class="btu-sq-mini btu-y26-l1"></span>
+                            <span class="btu-sq-mini btu-y26-l2"></span>
+                            <span class="btu-sq-mini btu-y26-l3"></span>
+                            <span class="btu-sq-mini btu-y26-l4"></span>
+                            <span>More</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<template if:true={isAdmissionsTab}>
+    <section class="slds-card slds-m-top_medium btu-card" data-id="btu-lead-records">
+        <div class="btu-card-head">
+            <div>
+                <h2 class="btu-card-title">Lead Records (Showing {filteredLeadCount} of {totalOriginalLeadCount} Leads)</h2>
+                <p class="btu-card-sub">Recent Salesforce Leads and contact completeness</p>
+            </div>
+            <button type="button" class="btu-btn btu-btn-outline" onclick={handleExportFilteredLeadsCsv}>Export Leads CSV</button>
+        </div>
+        <div class="slds-grid slds-wrap slds-gutters_small slds-m-bottom_small">
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                <lightning-input type="checkbox" label="Unconverted leads only" checked={leadsOnly} onchange={handleLeadsOnlyChange}></lightning-input>
+            </div>
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                <lightning-input type="checkbox" label="Show leads with missing fields only" checked={missingFieldsOnly} onchange={handleMissingFieldsOnlyChange}></lightning-input>
+            </div>
+        </div>
+        <template if:true={leadErrorMessage}>
+            <div class="slds-text-color_error slds-p-around_small">{leadErrorMessage}</div>
+        </template>
+        <template if:true={hasFilteredLeadRows}>
+            <lightning-datatable
+                key-field="Id"
+                data={filteredLeadPagedRows}
+                columns={leadColumns}
+                onrowaction={handleLeadRowAction}
+                hide-checkbox-column>
+            </lightning-datatable>
+            <div class="slds-grid slds-grid_align-center slds-grid_vertical-align-center slds-p-around_small">
+                <lightning-button label="Previous" onclick={handleLeadPrevPage} disabled={isFirstLeadPage}></lightning-button>
+                <span class="slds-p-horizontal_medium">Page {leadPageNumber} of {leadTotalPages}</span>
+                <lightning-button label="Next" onclick={handleLeadNextPage} disabled={isLastLeadPage}></lightning-button>
+            </div>
+        </template>
+        <template if:false={hasFilteredLeadRows}>
+            <div class="btu-empty">No Lead records match the selected filters.</div>
+        </template>
+    </section>
+</template>
 </template>

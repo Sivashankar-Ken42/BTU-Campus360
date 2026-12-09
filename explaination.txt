@@ -1,0 +1,756 @@
+BTU CAMPUS360 - PROJECT EXPLANATION
+==================================
+
+Purpose
+-------
+This document describes the Salesforce project in this repository: its user
+interface, Apex services, record relationships, Flows, CSV tools, optional
+MySQL export, refresh behavior, setup, and known limitations.
+
+The project is a Salesforce Lightning workspace for admissions and student
+operations. It is not a complete student information system, and some values
+shown by the dashboard are derived or synthetic when Salesforce fields are
+blank. Read the data-quality notes before using generated contact or fee values
+as operational records.
+
+
+1. SYSTEM AT A GLANCE
+---------------------
+
+Main execution path:
+
+  Admissions user
+      |
+      v
+  BTU_Admissions_Workspace (Salesforce Lightning app)
+      |
+      v
+  btuAdmissionsDashboard LWC -----> btuIndiaStateMap LWC
+      |
+      +---- Apex wire/actions ----> AdmissionDashboardController
+      |                              BtuLeadController
+      |
+      v
+  Salesforce records:
+  Lead, IndividualApplication, Account, Contact, Task
+      |
+      +---- Record-triggered Flows and LeadTrigger automation
+      |
+      +---- Optional manual batch export ----> MySQL
+
+The Lightning UI reads and writes Salesforce data through Apex. The optional
+MySQL script is a separate command-line batch process; it is not an API used by
+the dashboard.
+
+Repository metadata inventory:
+
+  * 2 Lightning Web Component bundles
+  * 4 production Apex classes and 3 Apex test classes
+  * 1 Apex trigger
+  * 80 Salesforce Flow metadata files
+  * 1 Lightning application, 1 FlexiPage, 2 BTU tab metadata files
+  * 1 permission set
+  * Custom field metadata for Lead and IndividualApplication
+  * Optional Salesforce-to-MySQL script and India map geometry/tooling
+
+Salesforce source API version: 62.0.
+
+
+2. SALESFORCE DATA AND RELATIONSHIPS
+------------------------------------
+
+Lead
+  Represents an enquiry/prospect before or during admissions follow-up. The
+  dashboard reads name, email, phone, source, status, created date, and
+  education/admissions fields. The Lead custom fields packaged here are:
+
+    Campus__c
+    Degree_Level__c
+    Entrance_Score__c
+    Gender__c
+    Indian_State__c
+    Intake_Round__c
+    Nationality_Type__c
+    Payment_Amount__c
+    Payment_Status__c
+    Program_Track__c
+    Religion__c
+
+IndividualApplication
+  Represents an admissions application. The dashboard reads application
+  status, creation date, campus, program, intake round, entrance percentile,
+  scholarship, and tuition paid fields. Packaged custom fields are:
+
+    Application_Fee_Status__c
+    Campus__c
+    College_Fee_Paid__c
+    Entrance_Percentile__c
+    Exam_Fee_Paid__c
+    Hostel_Fee_Paid__c
+    Intake_Round__c
+    Library_Fee_Paid__c
+    Program_Track__c
+    Scholarship_Amount__c
+    Scholarship_Tier__c
+    Tuition_Fee_Paid__c
+
+Account and Contact
+  Salesforce standard records used for applicant/person and organization
+  information. IndividualApplication has standard AccountId and ContactId
+  relationships. The dashboard separately counts Accounts. The contact-fill
+  Apex routine can update Leads and Contacts.
+
+Task
+  Represents follow-up work. BTU Flows create Tasks linked to a Lead through
+  WhoId or to an IndividualApplication through WhatId. The dashboard also
+  counts open Tasks.
+
+Relationships and processing:
+
+  Lead --(may be converted by payment automation)--> Person Account
+  Account / Contact --(standard relationships)--> IndividualApplication
+  Lead / IndividualApplication --(WhoId or WhatId)--> Task
+
+The dashboard combines application rows and Lead rows into one
+recentApplications payload for display. It does not create a Salesforce
+relationship between a Lead and an application merely because both have the
+same course/program.
+
+Data source limits and matching behavior:
+
+  * getDashboardData reads up to 500 IndividualApplication records and up to
+    1,200 recent Leads for its charts and combined table.
+  * The separate recent-lead wire can request up to 2,000 Leads.
+  * The controller currently does not query applicant email/phone from
+    IndividualApplication relationships. For an application row it may copy
+    contact details from the first Lead with the same program; otherwise it
+    constructs fallback contact values. This is not a reliable person-to-
+    application match.
+  * When application demographic fields are unavailable, the controller can
+    borrow Lead demographics by program or assign deterministic sample state,
+    religion, gender, and nationality values for display. Such values are not
+    proof of an applicant's real demographics.
+  * Missing program, degree, stage, intake, and other fields may be normalized
+    to labels such as Unspecified, UG/PG, Submitted, or Round 1 for dashboard
+    presentation.
+  * getDashboardData has fallback SOQL queries for missing custom fields. If
+    every fallback query fails, its safeQuery helper returns an empty list.
+
+
+3. LIGHTNING COMPONENTS
+-----------------------
+
+A. btuAdmissionsDashboard
+
+Files:
+  force-app/main/default/lwc/btuAdmissionsDashboard/
+
+This is the main dashboard component. It imports Apex methods and uses
+Lightning's Apex wire service and refreshApex.
+
+Its three views are:
+
+  1. BTU Student Lifecycle Dashboard
+     * Admissions/enquiry KPIs, including lead/application/account totals,
+       admitted/enrolled counts, scholarships, tuition, average percentile,
+       and open Tasks.
+     * Application-stage and demographic summaries.
+     * Lead-source doughnut chart, including the requested Source breakdown.
+       Selecting a source can be used to filter the displayed data.
+     * Campus, course/program, state, nationality, religion, gender, and
+       monthly trend summaries.
+     * Lead analytics, date/month filters, a daily heatmap, and a paginated
+       recent-lead table.
+     * Interactive map child component.
+
+  2. Courses & Programs
+     * Course/program totals and score summaries.
+     * Course directory and filtering by academic attributes.
+
+  3. Student Fees & Clearance
+     * Fee collection and clearance presentation.
+     * Fee-type and paid/unpaid filters.
+     * Derived fee rows and category summaries.
+
+Other UI actions include quick Lead creation, quick IndividualApplication
+creation, CSV import/export, search/filtering, row actions, applicant detail
+inspection, and pagination.
+
+The component's Apex payload has metric lists for status, source, program,
+campus, intake round, state, degree, nationality, gender, and religion; monthly
+trends; state details; fee summaries; and combined Lead/application rows.
+
+B. btuIndiaStateMap
+
+Files:
+  force-app/main/default/lwc/btuIndiaStateMap/
+
+This child component renders an interactive SVG map. The parent supplies
+records, state details, religion metrics, and program metrics. Clicking a
+state dispatches a stateclick event so the parent can filter the dashboard.
+The map uses path geometry embedded in its JavaScript; it does not fetch the
+large GeoJSON files at runtime. The ocean/frame color is #b3e5fc.
+
+The repository also contains India GeoJSON files and geometry-building scripts
+under data/ and geo-data/. Those are source/tooling assets, not an automatic
+Salesforce runtime data feed.
+
+
+4. APEX CLASSES AND TRIGGER
+---------------------------
+
+AdmissionDashboardController.cls
+  Main dashboard service and mutation API. It is declared with sharing.
+
+  getDashboardData(campus, program, intakeRound, leadSource, scholarshipFilter)
+    * Cacheable Apex read method used by the dashboard wire.
+    * Counts Leads and Accounts.
+    * Queries recent IndividualApplications and Leads, applies relevant
+      filters, normalizes statuses, and builds metrics/trends/state details.
+    * Combines application and Lead display rows into recentApplications.
+    * Calculates fee, scholarship, percentile, admission, and enrollment
+      summaries.
+
+  createQuickLead(...)
+    * Creates a Lead from the dashboard form.
+
+  createQuickApplication(...)
+    * Creates an IndividualApplication from the dashboard form.
+
+  importLeadsCsv(records)
+    * Accepts parsed LeadImportInput records and inserts Leads.
+
+  fillMissingContactDetails()
+    * Updates Leads and Contacts whose email or phone is blank, in bounded
+      batches (up to 1,000 of each per invocation).
+    * The generated values are synthetic placeholders, not researched,
+      verified, or recovered contact information. See Section 8.
+
+  The class also defines DTOs used by Lightning: MetricItem,
+  MonthlyTrendItem, StateDetailItem, FeeCategorySummary, ApplicationRow,
+  LeadImportInput, and DashboardPayload.
+
+BtuLeadController.cls
+  Provides cacheable getRecentLeads(rowLimit) for the separate lead analytics
+  table. It caps the requested limit at 2,000, checks whether optional custom
+  Lead fields are accessible, and queries in USER_MODE. If the custom-field
+  query fails, it retries with core Lead fields only.
+
+AdmissionStats.cls
+  countApplicationsByStatus() groups IndividualApplication records by Status
+  and returns the aggregate counts.
+
+LeadPaymentHandler.cls
+  Handles payment-triggered Lead conversion.
+
+  A Lead qualifies only when Payment_Status__c changes to Paid,
+  Payment_Amount__c is at least 1,000, and it is not already converted.
+  Before update, Company is cleared. After update, a Queueable job converts
+  the Lead using the org's converted Lead status. It explicitly does not
+  create an Opportunity. Failed conversions are written to the Apex debug log.
+
+LeadTrigger.trigger
+  Runs LeadPaymentHandler in before-update and after-update contexts. It does
+  not run on Lead insert.
+
+Apex test classes:
+
+  AdmissionDashboardControllerTest
+    Tests dashboard counts, quick Lead/application creation, scholarship
+    evaluation integration, and missing Lead email/phone filling.
+
+  AdmissionStatsTest
+    Tests application counts grouped by status.
+
+  LeadPaymentHandlerTest
+    Tests qualifying payment conversion and cases that must not convert.
+
+
+5. SALESFORCE FLOWS AND OTHER AUTOMATION
+----------------------------------------
+
+BTU-specific Flows
+
+BTU_Lead_Lifecycle_Automation
+  Active. Record-triggered after-save Flow on Lead creation. Sets Rating to
+  Hot and creates a High-priority counsellor Task owned by the Lead owner,
+  due tomorrow, with the Lead as WhoId.
+
+BTU_Application_Stage_Automation
+  Active. Record-triggered after-save Flow on IndividualApplication create
+  and update. It branches on Status:
+    Submitted -> Normal-priority transcript/entrance-score verification Task.
+    Admitted  -> High-priority offer-letter/fee-link Task.
+    Enrolled  -> High-priority university-ID/orientation Task.
+  Tasks are due two days later and assigned to the application owner.
+
+BTU_Auto_Merit_Scholarship_Evaluation
+  Active. Record-triggered before-save Flow on IndividualApplication create
+  and update. It writes scholarship tier and amount from Entrance_Percentile:
+    95 or higher -> Dean Chancellor (50%), 150,000.
+    88 through 94.99 -> Gold Merit (25%), 75,000.
+    80 through 87.99 -> Silver Merit (15%), 40,000.
+    Below 80 -> Standard Entry/default branch; no scholarship assignment.
+
+BTU_Fee_Receipt_Finance_Audit_Task
+  Active. Record-triggered after-save Flow on IndividualApplication create
+  and update. When Application_Fee_Status__c is Paid and
+  Tuition_Fee_Paid__c > 0, creates a High-priority finance receipt/seat-lock
+  Task due tomorrow and assigns it to the application owner.
+
+Important Flow behavior:
+  The application-stage and fee-task Flows can run on both create and update.
+  Their metadata does not include an explicit "only when the field changes"
+  guard or an idempotency key. Repeated qualifying saves can create duplicate
+  Tasks. The merit Flow is before-save and updates the record directly.
+  Review these conditions before enabling the automation in a production org.
+
+Lead trigger automation:
+  The payment handler described above is separate from the BTU Flows. It only
+  checks for a transition to Paid on Lead update; it does not convert Leads
+  merely because an existing record already has a paid status.
+
+Full Flow metadata inventory:
+  The repository contains 80 Flow files: 70 marked Active, 6 Draft, and
+  4 Obsolete. Those labels are the metadata status in this source tree; Draft
+  and Obsolete Flows are not active automation. The 76 non-BTU files include
+  Education Cloud admissions, inquiry, enrollment, student-success, financial,
+  mentoring, survey, fundraising, routing, clone, and utility examples. They
+  are not all part of the BTU dashboard's direct execution path, and some may
+  require other Salesforce products, objects, permissions, or configuration.
+
+Admissions, application, and recommendation flows:
+
+  [Active]   admission_process_survey
+  [Active]   Admissions_Create_and_Assign_Application_Reviews_CLONE
+  [Active]   Admissions_Initiate_Application_Reviews_CLONE
+  [Active]   Admissions_Invite_Recommender_to_Complete_Recommendation_Survey_CLONE
+  [Active]   Admissions_Link_Application_Recommender_to_Survey_Subject
+  [Active]   Admissions_Review_Applications
+  [Active]   Admissions_Update_Application_Recommender_and_Recommendation_with_Survey_Respons
+  [Active]   Admissions_Update_IAT_Status_According_to_Recommendation
+  [Active]   Application_Decision_248_Clone
+  [Active]   Application_Intake_248_Clone
+  [Active]   Application_Review_248_Clone
+  [Obsolete] Application_Review_Creation
+  [Obsolete] Application_Review_Creation_Sub_Flow
+  [Active]   Application_Status_Emails
+  [Active]   Auto_Create_Documents
+  [Active]   Cloned_EDU_Cloud_Enroll_Applicant
+  [Active]   Cloned_EDU_Cloud_Enroll_Applicant_Bulk
+  [Obsolete] EDU_Admissions_Invite_Recommender_to_Complete_Recommendation_Survey
+  [Active]   EDU_Admissions_Link_Application_Recommender_to_Survey_Subject
+  [Active]   EDU_Admissions_Populate_Educational_Institution_Searchable_Profile
+  [Active]   EDU_Admissions_Schedule_Populate_Educational_Institution_Searchable_Profile_Job
+  [Active]   EDU_Admissions_Update_Application_Recommender_and_Recommendation_with_Survey_Res
+  [Active]   EDU_Admissions_Update_IAT_Status_According_to_Recommendation
+  [Active]   EDU_Cloud_Update_Individual_Application_Status_when_all_required_Individual_Appl
+
+Inquiry, Lead, account, and prospect flows:
+
+  [Active]   Create_Contact_Profile
+  [Active]   EDUCloud_Generate_Opportunities_from_an_Academic_Interest
+  [Active]   EDUCloud_Inquiry_Academic_Interest_Processing
+  [Active]   EDUCloud_Inquiry_Connect_With_Us
+  [Active]   EDUCloud_Inquiry_Person_Account_Processing
+  [Active]   EDUCloud_Inquiry_Sign_Up_for_Information
+  [Active]   EDUCloud_Inquiry_Submit_an_Inquiry_Form
+  [Active]   EDUCloud_Lead_Conversion_Academic_Interest_Updates
+  [Active]   Prospect_Research_Create_Research_Request_Case
+  [Active]   Prospect_Research_Promote_Party_Philanthropic_Indicator_to_Party_Philanthropic_O
+  [Active]   Route_to_AEA_Agent
+  [Active]   SyncAccountAddressClone
+
+Education, enrollment, and student-success flows:
+
+  [Draft]    Academic_Operations_Hold_Creation_Workflow
+  [Draft]    career_services_program_recurrence_bpo_for_pc
+  [Active]   EDU_Cloud_Create_Benefit_Disbursement_for_Service_Appointment_V2
+  [Active]   EDU_Cloud_Create_Grade_Alert_V2
+  [Active]   EDU_Cloud_Get_Assessment_Response_Score
+  [Active]   EDU_Cloud_Orchestration_flow_for_Recurrence_Scheduler
+  [Active]   EDU_Cloud_Run_Alumni_Profile_Management_Job
+  [Active]   EDU_Cloud_Update_Benefit_Disbursement_by_Service_Appointment_V2
+  [Active]   EDU_Compare_Learning_Program_Plans
+  [Draft]    EDU_Resident_Student_Discount_Pricing
+  [Draft]    EDU_Student_Financials_Academic_Order_Creation
+  [Active]   EDU_Student_Financials_Discount_Tuition
+  [Draft]    EDU_Student_Information_Automated_Hold_Placement
+  [Active]   EDU_Student_Information_Calculate_Registration_Timeline_Batch_Job
+  [Active]   EDU_Student_Information_Run_Timeline_Batch
+  [Active]   EDU_Student_Information_Term_GPA_Calculation_Batch_Job_Flow
+  [Active]   Generate_Enrollment_Offers_for_Waitlisted_Courses
+  [Active]   Run_Alumni_Profile_Management_Job
+  [Active]   Student_Information_Expire_Enrollment_Offers_V2
+  [Active]   Student_Information_Generate_Enrollment_Offers_for_Waitlisted_Courses_V2
+  [Active]   Student_Success_Create_BD_for_Advising_Appointment
+  [Active]   Student_Success_Grade_Alert
+  [Active]   Test_EDU_Course_Operations_Add_Enrolled_Participant_to_Slack_Channel
+
+Mentoring flows:
+
+  [Active]   Mentoring_Create_Mentee_Enrollment_Records
+  [Active]   Mentoring_Create_Mentor_Enrollment_Records
+  [Active]   Mentoring_Create_or_Update_Contact_Contact_Relationship_Records
+  [Active]   Mentoring_Deactivate_Constituent_Role_for_Mentees
+  [Draft]    Mentoring_Deactivate_Constituent_Role_for_Mentors
+  [Active]   Mentoring_Match_Mentor_And_Mentee
+  [Active]   Mentoring_Share_Mentoring_Records
+
+Finance, tasks, fundraising, surveys, and other utilities:
+
+  [Obsolete] academic_case_recurrence_bpo_for_pc
+  [Active]   Create_Donor_Brief
+  [Active]   customer_satisfaction
+  [Active]   net_promoter_score
+  [Active]   Order_To_Billing_Schedule_Flow_Clone
+  [Active]   PC_Vibe_Check
+  [Active]   Update_Planned_Gift
+  [Active]   Update_Planned_Gift_When_Expectancy_Changes
+  [Active]   UpdateActnPlnStsOfDci
+  [Active]   UpdateActnPlnStsOfTsk
+
+BTU-specific Flow files (detailed above):
+
+  [Active]   BTU_Application_Stage_Automation
+  [Active]   BTU_Auto_Merit_Scholarship_Evaluation
+  [Active]   BTU_Fee_Receipt_Finance_Audit_Task
+  [Active]   BTU_Lead_Lifecycle_Automation
+
+
+6. HOW DASHBOARD DATA IS REFRESHED
+----------------------------------
+
+The dashboard uses two separate Apex wires:
+
+  * getDashboardData receives reactive campus, program, intake round, source,
+    and scholarship filter parameters. Changing those parameters re-runs the
+    Apex wire. The response is cacheable.
+  * getRecentLeads(rowLimit) supplies the separate recent-Lead table and
+    analytics. It has its own stored wire result.
+
+Manual refresh controls:
+
+  Sync Data
+    Calls fillMissingContactDetails(), then refreshes the dashboard payload
+    wire with refreshApex. It can write synthetic email/phone values to
+    Salesforce. It does not call the MySQL script.
+
+  Refresh Live Data
+    Calls refreshApex on the separate recent-Lead wire. It does not perform a
+    Streaming API subscription.
+
+  Quick create/import success
+    Refreshes the dashboard payload after the Apex mutation. The separate Lead
+    wire is not the same wire and may require its own Refresh Live Data action
+    to show the newest persisted Lead.
+
+Real-time limitation:
+  There is no Change Data Capture, Platform Event, Streaming API, empApi
+  subscription, or active server polling in these LWC components. The
+  JavaScript has helper methods for local lead updates and custom browser
+  events, but the event-listener registration method is not called by a
+  component lifecycle hook in the current source. Its guarded call to
+  handleSyncData also has no implementation in this bundle. Treat Salesforce
+  changes as visible after the appropriate wire refresh or a filter-driven
+  re-query, not as guaranteed instant push updates.
+
+The LWC also contains local in-memory event helpers for lead counts and custom
+browser events. They do not replace a Salesforce server-side subscription and
+must be wired to a caller before they can be relied on.
+
+
+7. CSV IMPORT AND EXPORT
+------------------------
+
+CSV import:
+
+  1. The dashboard file picker reads a text file in the browser with
+     FileReader.
+  2. The first line is treated as comma-separated headers.
+  3. The component maps supported header aliases and sends the row objects to
+     AdmissionDashboardController.importLeadsCsv().
+  4. Apex inserts Lead records and the component displays a success/failure
+     toast, then refreshes the dashboard wire.
+
+Recognized fields include first name, last name, email, phone, campus, program
+or course, degree, state, nationality, gender, religion, source, and score.
+Some absent values receive defaults such as Student, Applicant, Main Campus,
+B.Tech CS, Karnataka, Indian, Female, Hindu, CSV Import, and score 82.
+Missing email/phone values can be generated by Apex as synthetic placeholders.
+Import creates new Leads; it is not an upsert/deduplication process.
+
+Parser limitation:
+  The current parser splits rows and columns on newline and comma. It is not
+  a full RFC-compliant CSV parser and does not reliably handle quoted commas,
+  embedded quotes, or newlines inside a cell. Prepare simple CSV data and
+  verify the import results in Salesforce.
+
+CSV export:
+
+  * Export CSV serializes the dashboard's currently filtered combined record
+    list in the browser. It exports applicant, stage, course, degree, state,
+    nationality, campus, religion, gender, and payment summary.
+  * The filtered admissions export includes applicant/stage/course and
+    demographic fields from the current filtered list.
+  * The lead-only export serializes the current filtered/paginated Lead data
+    and includes Salesforce Id, email, phone, and a missing-fields label.
+  * Export is not a bulk query of every Salesforce record; it only exports the
+    rows currently available to the component.
+
+
+8. MISSING CONTACT DETAILS AND DEMO VALUES
+------------------------------------------
+
+The project includes fallback logic because some source records have blank
+email or phone values. This logic does not look up a person's real contact
+information.
+
+Persisted values:
+  fillMissingContactDetails() updates up to 1,000 Leads and up to 1,000
+  Contacts with blank email/phone values per invocation. Generated email
+  values use a normalized name and Salesforce record identifier at the
+  btu2027.edu.in domain. Generated phone values are built from record-id
+  digits/padding. These values may not route to a real mailbox or telephone.
+
+Display-only values:
+  Dashboard row construction can synthesize an email/phone for a blank Lead or
+  application row even before any database update. Application contact values
+  may also be copied from an unrelated Lead with a matching program.
+
+Other generated/default values:
+  CSV import uses default education and demographic values when columns are
+  omitted. Application demographics may be supplied from a Lead of the same
+  program or deterministic fallback lists.
+
+Use these values only as demo placeholders. If the dashboard is used with
+real applicants, replace the generation behavior with verified data capture
+or clearly label placeholder values so they are not mistaken for real
+contact information.
+
+
+9. FEES, CLEARANCE, AND DATA ACCURACY
+-------------------------------------
+
+The dashboard's backend fee summary maps Tuition_Fee_Paid__c into its college
+fee amount. In the current aggregation, hostel, library, and exam fee amounts
+are set to zero rather than loaded from the corresponding IndividualApplication
+custom fee fields.
+
+The front-end fee ledger also derives rows from the dashboard records. Where a
+record does not contain explicit fee type, payment state, or amount, it infers
+categories from status or cycles through fee categories and uses default
+amounts (for example 2,500, 65,000, 85,000, or 145,000). These are display
+fallbacks, not an authoritative invoice or payment ledger.
+
+The MySQL sync has a separate synthetic fee behavior, described in Section 10.
+Do not treat dashboard or MySQL fee values as reconciled finance data unless
+the source Salesforce fee fields have been populated and the implementation
+has been verified against the institution's financial system.
+
+
+10. OPTIONAL MYSQL SYNCHRONIZATION
+----------------------------------
+
+Script:
+  scripts/sync-to-mysql.js
+
+Command:
+  npm run sync:mysql
+
+Account/Lead-only command:
+  node scripts/sync-to-mysql.js --contacts-only
+
+This is a manual batch export from Salesforce to MySQL:
+
+  Salesforce CLI query (sf data query)
+      -> JavaScript script
+      -> MySQL upserts keyed by Salesforce record Id
+
+The script does not provide a MySQL-to-Salesforce import, does not run as a
+Salesforce Flow, and is not triggered by dashboard refresh. Run it explicitly
+when the CLI is authenticated and the database is reachable.
+
+Configuration (.env, kept local):
+
+  SF_TARGET_ORG=your-org-alias
+  MYSQL_DATABASE=btu_admissions
+  MYSQL_HOST=127.0.0.1
+  MYSQL_PORT=3306
+  MYSQL_USER=root
+  MYSQL_PASSWORD=your-password
+
+If SF_TARGET_ORG is omitted, the script defaults to edu-trial.
+If MYSQL_DATABASE is omitted, it defaults to btu_admissions. The MySQL
+connection defaults to localhost:3306, user root, and an empty password.
+Do not commit passwords or .env files.
+
+Tables created/updated:
+
+  btu_accounts
+    Salesforce Id, account name, PersonEmail, phone, billing city/state/
+    country, and sync timestamp.
+
+  btu_leads
+    Salesforce Id, name, email, phone, city/country, education and
+    demographic fields, source/status, campus/program/intake, entrance score,
+    and sync timestamp.
+
+  btu_applications
+    Salesforce Id, application number/name, AccountId, ContactId, status,
+    campus/program/intake, percentile, scholarship fields, fee breakdown,
+    application fee status, and sync timestamp. AccountId is a foreign key to
+    btu_accounts; ContactId is stored without a corresponding foreign key.
+
+  btu_tasks
+    Salesforce Id, subject, status, priority, WhatId, WhoId, activity date,
+    and sync timestamp.
+
+Data handling:
+  * The script uses Salesforce record Ids as MySQL primary keys and upserts
+    records rather than inserting duplicates on every run.
+  * Query fallbacks allow some tables to sync when optional custom fields are
+    unavailable, but the fallback result then contains fewer fields.
+  * --contacts-only means Accounts and Leads only; it creates/ensures the
+    schema and exits before applications and Tasks.
+  * This is a batch snapshot process, not a continuous replication service.
+
+Synthetic fee warning:
+  When an IndividualApplication has no positive Tuition_Fee_Paid__c, the
+  script assigns a fallback college amount of 120,000 and patterned hostel,
+  library, and exam amounts based on the row's position in the query result.
+  It then derives a positive total and writes a Paid application fee status.
+  Consequently, those generated values are not payment evidence and can vary
+  with row ordering. The sync also writes this derived total into its tuition
+  fee column. Do not use these fallback amounts or statuses for accounting.
+
+
+11. APP, SECURITY, AND DEPLOYMENT METADATA
+------------------------------------------
+
+BTU_Admissions_Workspace
+  Lightning application metadata for the BTU admissions workspace.
+
+BTU_Command_Center and BTU_Fees
+  Custom tab metadata used by the app.
+
+FlexiPage
+  Salesforce Lightning page metadata used to host the workspace/dashboard.
+
+BTU_Admissions_Admin permission set
+  Grants visibility to the BTU app/tab and read/edit permissions for a set of
+  Lead and IndividualApplication custom fields. Assign it only to intended
+  users; normal object, record, and org access settings still apply.
+
+The LWC/Apex source uses Salesforce record access and Apex sharing declarations
+as coded. Org permission sets, profiles, sharing rules, required Education
+Cloud features, Person Account configuration, and picklist values must also be
+correct for deployment/runtime behavior.
+
+
+12. BENEFITS AND PRACTICAL USE
+------------------------------
+
+Benefits:
+  * Brings enquiry, application, program, state, and fee summaries into one
+    Lightning workspace.
+  * Gives counsellors operational follow-up through Lead and application
+    Tasks.
+  * Offers quick record entry and simple CSV onboarding.
+  * Uses filters, source breakdowns, trends, a map, and lead analytics to
+    explore the available records.
+  * Applies the merit and stage workflows in Salesforce, so those rules can
+    also run when records are changed outside the dashboard.
+  * Allows a separate batch snapshot in MySQL for reporting integrations.
+
+Operational cautions:
+  * The dashboard is an analytics/workflow UI, not a payment processor or
+    verified financial ledger.
+  * Generated contact and demographic details can be placeholders.
+  * The source/program match between application and Lead rows is not a
+    verified relationship.
+  * Several summaries operate over recent-record limits rather than unlimited
+    Salesforce history.
+  * Current refresh is wire/manual based, not guaranteed instant push.
+  * Flow metadata may depend on Education Cloud objects, licenses, and org
+    configuration beyond this repository.
+
+
+13. LOCAL SETUP, TESTS, AND DEPLOYMENT
+--------------------------------------
+
+Prerequisites:
+  * Node.js and npm
+  * Salesforce CLI (sf)
+  * Access to a development/sandbox Salesforce org
+  * MySQL only if using the optional sync script
+
+Install Node dependencies:
+  npm install
+
+Authenticate to a Salesforce org (example):
+  sf org login web --alias btu-dev --instance-url https://login.salesforce.com
+
+Deploy the Salesforce source:
+  sf project deploy start --source-dir force-app --target-org btu-dev
+
+Run Lightning Web Component tests:
+  npm run test:unit
+
+Run lint:
+  npm run lint
+
+Run Apex tests in the target org:
+  sf apex run test --target-org btu-dev --test-level RunLocalTests
+
+Run MySQL sync:
+  npm run sync:mysql
+
+Use the development process and test level required by the target org. Before
+production deployment, validate required custom fields, Flow dependencies,
+Person Account support, picklist values, permissions, and any Education Cloud
+objects/features referenced by the Flow inventory.
+
+
+14. KEY SOURCE LOCATIONS
+------------------------
+
+README.md
+  GitHub overview and quick-start instructions.
+
+force-app/main/default/lwc/btuAdmissionsDashboard/
+  Main dashboard HTML, JavaScript, CSS, component metadata, and Jest tests.
+
+force-app/main/default/lwc/btuIndiaStateMap/
+  Interactive India map child component.
+
+force-app/main/default/classes/
+  Dashboard controller, Lead data controller, stats helper, payment handler,
+  and their Apex tests.
+
+force-app/main/default/triggers/LeadTrigger.trigger
+  Lead payment-conversion trigger entry point.
+
+force-app/main/default/flows/
+  BTU-specific and Education Cloud/other Flow metadata.
+
+force-app/main/default/objects/
+  Packaged custom field definitions for Lead and IndividualApplication.
+
+force-app/main/default/permissionsets/
+  BTU admin permission metadata.
+
+scripts/sync-to-mysql.js
+  Optional manual Salesforce-to-MySQL batch sync.
+
+data/ and geo-data/
+  India state geometry and helper/build scripts. The map component currently
+  carries the SVG paths in its own JavaScript.
+
+package.json
+  Jest, lint, formatting, and MySQL sync npm commands/dependencies.
+
+sfdx-project.json
+  Salesforce DX project configuration and source API version.
+
+END OF PROJECT EXPLANATION

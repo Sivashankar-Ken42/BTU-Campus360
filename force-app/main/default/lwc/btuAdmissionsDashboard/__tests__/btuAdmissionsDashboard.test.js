@@ -1,9 +1,19 @@
 import { createElement } from 'lwc';
 import BtuAdmissionsDashboard from 'c/btuAdmissionsDashboard';
 import getDashboardData from '@salesforce/apex/AdmissionDashboardController.getDashboardData';
+import getRecentLeads from '@salesforce/apex/BtuLeadController.getRecentLeads';
 
 jest.mock(
     '@salesforce/apex/AdmissionDashboardController.getDashboardData',
+    () => {
+        const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
+        return { default: createApexTestWireAdapter(jest.fn()) };
+    },
+    { virtual: true }
+);
+
+jest.mock(
+    '@salesforce/apex/BtuLeadController.getRecentLeads',
     () => {
         const { createApexTestWireAdapter } = require('@salesforce/sfdx-lwc-jest');
         return { default: createApexTestWireAdapter(jest.fn()) };
@@ -48,6 +58,37 @@ describe('c-btu-admissions-dashboard', () => {
         while (document.body.firstChild) {
             document.body.removeChild(document.body.firstChild);
         }
+    });
+
+    it('renders the lead table when recent leads are loaded', async () => {
+        const element = createElement('c-btu-admissions-dashboard', {
+            is: BtuAdmissionsDashboard
+        });
+        document.body.appendChild(element);
+
+        getDashboardData.emit(MOCK_DATA);
+        getRecentLeads.emit([
+            {
+                Id: '00Q000000000001AAA',
+                Name: 'Riya Menon',
+                Company: 'BTU Prospect',
+                Status: 'Open - Not Contacted',
+                LeadSource: 'Web',
+                State: 'Karnataka',
+                Email: 'riya@example.edu',
+                Phone: '9876543210',
+                IsConverted: false,
+                CreatedDate: '2026-10-15T10:00:00.000Z'
+            }
+        ]);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(element.shadowRoot.textContent).toContain('Lead Records (Showing 1 of 1 Leads)');
+        expect(element.shadowRoot.querySelector('lightning-datatable')).not.toBeNull();
+        const analyticsSubtitle = element.shadowRoot.querySelector('[data-id="btu-monthly-daily-analytics"] .btu-analytics-subtitle');
+        expect(analyticsSubtitle.textContent).toContain('Latest record timestamp:');
+        expect(analyticsSubtitle.textContent).not.toContain('undefined');
     });
 
     it('shows separate Lead and Account totals and their combined total', async () => {
