@@ -10,7 +10,7 @@
         <name>main</name>
         <type>Region</type>
     </flexiPageRegions>
-    <masterLabel>BTU Command Center</masterLabel>
+    <masterLabel>BTU Student Lifecycle Dashboard</masterLabel>
     <template>
         <name>flexipage:defaultAppHomeTemplate</name>
     </template>

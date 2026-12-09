@@ -1,0 +1,93 @@
+<template>
+    <div class="map-card-grid">
+        <div class="map-pane">
+            <div class="map-pane-head">
+                <div>
+                    <h3 class="map-title">India States Map</h3>
+                    <p class="map-sub">Shaded by applicants &amp; leads &bull; Click any state to inspect</p>
+                </div>
+                <span class="map-badge">{activeHeaderLabel}</span>
+            </div>
+
+            <div class="svg-frame">
+                <svg viewBox="0 0 360 400" class="india-svg" role="img" aria-label="Interactive India Applicants and Leads Map">
+                    <defs>
+                        <linearGradient id="btuSeaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#f8fafc"></stop>
+                            <stop offset="100%" stop-color="#e0f2fe"></stop>
+                        </linearGradient>
+                    </defs>
+                    <rect x="0" y="0" width="360" height="400" fill="url(#btuSeaGrad)"></rect>
+                    <text x="24" y="258" class="sea-lbl">ARABIAN SEA</text>
+                    <text x="218" y="286" class="sea-lbl">BAY OF BENGAL</text>
+                    <text x="122" y="386" class="sea-lbl">INDIAN OCEAN</text>
+
+                    <template for:each={mapRegions} for:item="reg">
+                        <g key={reg.name} data-state={reg.name} class="state-node" onclick={handleStateClick}>
+                            <path d={reg.pathData} fill={reg.fillColor} stroke={reg.strokeColor} stroke-width={reg.strokeWidth}></path>
+                            <template if:true={reg.showLabelOnMap}>
+                                <text x={reg.labelX} y={reg.labelY} text-anchor="middle" class="state-name-label">{reg.displayName}</text>
+                            </template>
+                        </g>
+                    </template>
+                </svg>
+            </div>
+
+            <div class="legend-scale">
+                <span class="scale-lbl">Lower</span>
+                <span class="scale-box scale-1"></span>
+                <span class="scale-box scale-2"></span>
+                <span class="scale-box scale-3"></span>
+                <span class="scale-box scale-4"></span>
+                <span class="scale-box scale-5"></span>
+                <span class="scale-lbl">More Records</span>
+            </div>
+        </div>
+
+        <div class="detail-pane">
+            <div class="map-pane-head">
+                <div>
+                    <h3 class="map-title">State Details: {activeHeaderLabel}</h3>
+                    <p class="map-sub">Selected state applicants &amp; leads, courses &amp; religions</p>
+                </div>
+                <button type="button" class="clear-btn" onclick={handleClearClick}>All States</button>
+            </div>
+
+            <div class="lead-count-card">
+                <div class="small-lbl">Applicants &amp; Leads in {activeHeaderLabel}</div>
+                <div class="big-num">{selectedStateCount}</div>
+                <div class="small-sub">{selectedStateShare}% of filtered records</div>
+            </div>
+
+            <div class="section-block">
+                <div class="section-head">Courses in {activeHeaderLabel}</div>
+                <template if:true={hasSelectedCourses}>
+                    <template for:each={selectedStateCourses} for:item="c">
+                        <div key={c.label} class="kv-row">
+                            <span>{c.label}</span>
+                            <strong>{c.count} ({c.sharePercent}%)</strong>
+                        </div>
+                    </template>
+                </template>
+                <template if:false={hasSelectedCourses}>
+                    <div class="empty-note">No course records for this selection.</div>
+                </template>
+            </div>
+
+            <div class="section-block">
+                <div class="section-head">Religions in {activeHeaderLabel}</div>
+                <template if:true={hasSelectedReligions}>
+                    <template for:each={selectedStateReligions} for:item="r">
+                        <div key={r.label} class="kv-row">
+                            <span>{r.label}</span>
+                            <strong>{r.count} ({r.sharePercent}%)</strong>
+                        </div>
+                    </template>
+                </template>
+                <template if:false={hasSelectedReligions}>
+                    <div class="empty-note">No religion records for this selection.</div>
+                </template>
+            </div>
+        </div>
+    </div>
+</template>

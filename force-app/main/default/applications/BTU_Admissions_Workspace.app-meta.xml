@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
     <brand>
-        <headerColor>#1E3A8A</headerColor>
+        <headerColor>#0F172A</headerColor>
         <shouldOverrideOrgTheme>true</shouldOverrideOrgTheme>
     </brand>
-    <description>Bengaluru Tech University Internal Admissions Management &amp; Analytics Workspace</description>
+    <description>BTU Admissions Command Center, Fees, Applications, Leads, Accounts &amp; Reports</description>
     <formFactors>Small</formFactors>
     <formFactors>Large</formFactors>
     <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
     <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
-    <label>BTU Admissions Workspace</label>
+    <label>BTU Campus360</label>
     <navType>Standard</navType>
     <tabs>BTU_Command_Center</tabs>
+    <tabs>BTU_Fees</tabs>
     <tabs>standard-IndividualApplication</tabs>
     <tabs>standard-Lead</tabs>
     <tabs>standard-Account</tabs>
