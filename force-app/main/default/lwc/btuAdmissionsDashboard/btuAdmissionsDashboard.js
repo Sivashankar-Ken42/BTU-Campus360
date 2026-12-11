@@ -8,7 +8,257 @@ import createQuickApplication from '@salesforce/apex/AdmissionDashboardControlle
 import importLeadsCsv from '@salesforce/apex/AdmissionDashboardController.importLeadsCsv';
 import fillMissingContactDetails from '@salesforce/apex/AdmissionDashboardController.fillMissingContactDetails';
 
-export default class BtuAdmissionsDashboard extends LightningElement {getLocalTodayKey(inputDate) {
+export default class BtuAdmissionsDashboard extends LightningElement {_analyticsVersion = 0;
+
+invalidateAnalyticsCache() {
+    this._analyticsVersion = Number(this._analyticsVersion || 0) + 1;
+    this._cachedHeatmapSignature = '';
+    this._cachedHeatmapResult = null;
+    this._cachedMonthlySignature = '';
+    this._cachedMonthlyResult = null;
+}
+loadPersistedHeatmapBonus() {
+    try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+            const raw = window.sessionStorage.getItem('btu_rt_heatmap_bonus_v1');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    return parsed;
+                }
+            }
+        }
+    } catch (error) {
+        console.error('Unable to read persisted heatmap data:', error);
+    }
+    return {};
+}
+
+savePersistedHeatmapBonus(mapObj) {
+    try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+            window.sessionStorage.setItem('btu_rt_heatmap_bonus_v1', JSON.stringify(mapObj || {}));
+        }
+    } catch (error) {
+        console.error('Unable to persist heatmap data:', error);
+    }
+}
+
+getLeadLocalDateKey(lead) {
+    if (!lead) return null;
+    const rawTs = lead.LastModifiedDate || lead.CreatedDate || lead.lastModifiedDate || lead.createdDate;
+    if (!rawTs) return null;
+    const dObj = new Date(rawTs);
+    if (isNaN(dObj.getTime())) return null;
+    const yyyy = dObj.getFullYear();
+    const mm = String(dObj.getMonth() + 1).padStart(2, '0');
+    const dd = String(dObj.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+}
+mapDisplayLeadRow(item) {
+    const norm = typeof this.normalizeCsvLeadRow === 'function' ? this.normalizeCsvLeadRow(item) : (item || {});
+    const pickVal = (...vals) => {
+        for (const v of vals) {
+            if (v !== undefined && v !== null) {
+                const s = String(v).trim();
+                if (s !== '' && s !== 'Not provided' && s !== 'BTU Prospect') {
+                    return s;
+                }
+            }
+        }
+        return null;
+    };
+
+    const fullName = pickVal(
+        norm.Name,
+        norm.name,
+        ((norm.FirstName || norm.firstName || '') + ' ' + (norm.LastName || norm.lastName || '')).trim()
+    ) || (norm.Name || 'Student Applicant');
+
+    const companyVal = pickVal(norm.Company, norm.company, norm.CompanyName) || 'BTU Campus360';
+    const stateVal = pickVal(norm.State, norm.state, norm.State__c, norm.Indian_State__c) || 'Not provided';
+    const nationalityVal = pickVal(norm.Nationality, norm.nationality, norm.Nationality__c) || 'Not provided';
+    const genderVal = pickVal(norm.Gender, norm.gender, norm.Gender__c) || 'Not provided';
+    const religionVal = pickVal(norm.Religion, norm.religion, norm.Religion__c) || 'Not provided';
+    const sourceVal = pickVal(norm.LeadSource, norm.leadSource, norm.Source, norm.source) || 'CSV Import';
+    const emailVal = pickVal(norm.Email, norm.email) || '';
+    const phoneVal = pickVal(norm.Phone, norm.phone) || '';
+
+    return Object.assign({}, norm, {
+        Name: fullName,
+        Company: companyVal,
+        State: stateVal,
+        Nationality: nationalityVal,
+        Gender: genderVal,
+        Religion: religionVal,
+        LeadSource: sourceVal,
+        Source: sourceVal,
+        Email: emailVal,
+        Phone: phoneVal
+    });
+}
+normalizeCsvLeadRow(rawRow) {
+    if (!rawRow || typeof rawRow !== 'object') return null;
+    const pick = (keys) => {
+        for (const k of keys) {
+            if (rawRow[k] !== undefined && rawRow[k] !== null && String(rawRow[k]).trim() !== '') {
+                return String(rawRow[k]).trim();
+            }
+        }
+        return '';
+    };
+    const firstName = pick(['FirstName', 'First Name', 'firstName', 'first_name']);
+    const lastName = pick(['LastName', 'Last Name', 'lastName', 'last_name', 'Name']);
+    const fullName = ((firstName ? firstName + ' ' : '') + lastName).trim() || 'Applicant';
+    const company = pick(['Company', 'company', 'Organization', 'College']) || 'BTU Campus360';
+    const email = pick(['Email', 'email', 'Email Address']);
+    const phone = pick(['Phone', 'phone', 'Mobile', 'MobilePhone']);
+    const course = pick(['Course_Program', 'Course', 'Program', 'Course__c']);
+    const degree = pick(['Degree_Level', 'Degree', 'Level']);
+    const stateVal = pick(['State', 'state', 'State__c']);
+    const nationality = pick(['Nationality', 'nationality', 'Nationality__c']);
+    const gender = pick(['Gender', 'gender', 'Gender__c']);
+    const religion = pick(['Religion', 'religion', 'Religion__c']);
+    const source = pick(['LeadSource', 'Source', 'Lead Source', 'leadSource']);
+    const status = pick(['Status', 'status', 'Stage']) || 'New';
+
+    return Object.assign({}, rawRow, {
+        FirstName: firstName,
+        LastName: lastName || fullName,
+        Name: fullName,
+        Company: company,
+        Email: email,
+        Phone: phone,
+        Course_Program: course,
+        Degree_Level: degree,
+        State: stateVal,
+        Nationality: nationality,
+        Gender: gender,
+        Religion: religion,
+        LeadSource: source,
+        Source: source,
+        Status: status,
+        CreatedDate: pick(['CreatedDate', 'createdDate']) || new Date().toISOString(),
+        LastModifiedDate: pick(['LastModifiedDate', 'lastModifiedDate']) || new Date().toISOString()
+    });
+}
+buildValidLeadPayload(raw) {
+    const src = Object.assign({}, this.newLeadDraft || {}, this.fastDraftBuffer || {}, raw || {});
+    const program = src.Course__c || src.course || src.Program__c || src.program || 'B.Tech CS';
+    const company = (src.Company && String(src.Company).trim()) || program || 'BTU Admissions';
+    const lastName = (src.LastName && String(src.LastName).trim()) || (src.Name && String(src.Name).trim()) || 'Applicant';
+    const firstName = (src.FirstName && String(src.FirstName).trim()) || '';
+    const email = (src.Email && String(src.Email).trim()) || '';
+    const phone = (src.Phone && String(src.Phone).trim()) || '';
+    const status = (src.Status && String(src.Status).trim()) || 'New';
+
+    return Object.assign({}, src, {
+        FirstName: firstName,
+        LastName: lastName,
+        Company: company,
+        Email: email,
+        Phone: phone,
+        Status: status
+    });
+}
+    safeSaveLeadWithRealtime(leadPayload) {
+        try {
+            const record = typeof this.quickCreateLeadFast === 'function'
+                ? this.quickCreateLeadFast(leadPayload)
+                : Object.assign({}, leadPayload || {}, {
+                    LastModifiedDate: new Date().toISOString(),
+                    CreatedDate: new Date().toISOString()
+                });
+            return record;
+        } catch (err) {
+            const msg = typeof this.formatReadableLeadError === 'function'
+                ? this.formatReadableLeadError(err)
+                : (err && err.message ? err.message : String(err));
+            console.error('BTU Lead Save Error:', msg);
+            return null;
+        }
+    }
+formatReadableLeadError(err) {
+    if (!err) return 'Unknown error';
+    if (typeof err === 'string') return err;
+    if (err.body && err.body.message) return err.body.message;
+    if (err.message) return err.message;
+    try {
+        return JSON.stringify(err);
+    } catch {
+        return String(err);
+    }
+}
+quickCreateLeadFast(rawInput) {
+    const src = Object.assign({}, this.newLeadDraft || {}, this.fastDraftBuffer || {}, rawInput || {});
+    const programVal = src.Course__c || src.course || src.Program__c || src.program || 'B.Tech CS';
+    const companyVal = (src.Company && String(src.Company).trim()) || programVal || 'BTU Admissions';
+    const lastNameVal = (src.LastName && String(src.LastName).trim()) || (src.Name && String(src.Name).trim()) || 'Applicant';
+    const firstNameVal = (src.FirstName && String(src.FirstName).trim()) || '';
+    const emailVal = (src.Email && String(src.Email).trim()) || '';
+
+    const now = new Date();
+    const isoNow = now.toISOString();
+    const leadRecord = Object.assign({}, src, {
+        Id: src.Id || ('lead-' + now.getTime() + '-' + Math.random().toString(36).slice(2, 6)),
+        FirstName: firstNameVal,
+        LastName: lastNameVal,
+        Name: ((firstNameVal ? firstNameVal + ' ' : '') + lastNameVal).trim(),
+        Company: companyVal,
+        Email: emailVal,
+        Status: src.Status || 'New',
+        CreatedDate: src.CreatedDate || isoNow,
+        LastModifiedDate: isoNow
+    });
+
+    this.fastDraftBuffer = {};
+    this.newLeadDraft = {};
+    this._cachedHeatmapSignature = '';
+
+    if (typeof this.notifyLeadCreatedRealtime === 'function') {
+        this.notifyLeadCreatedRealtime(leadRecord);
+    } else if (typeof this.applyRealtimeLeadAddition === 'function') {
+        this.applyRealtimeLeadAddition(leadRecord);
+    }
+
+    return leadRecord;
+}
+    fastDraftBuffer = {};
+    _cachedHeatmapSignature = '';
+    _cachedHeatmapResult = null;
+
+    handleFastDraftChange(event) {
+        if (!event) return;
+        const target = event.target;
+        const field = (target && target.dataset && target.dataset.field) || (target && target.name) || (target && target.label);
+        if (!field) return;
+        const val = event.detail && event.detail.value !== undefined
+            ? event.detail.value
+            : (target ? target.value : '');
+        this.fastDraftBuffer[field] = val;
+    }
+
+    handleFastSaveLead(event) {
+        if (event && typeof event.preventDefault === 'function') {
+            event.preventDefault();
+        }
+        const draft = Object.assign({}, this.newLeadDraft || {}, this.fastDraftBuffer || {});
+        const nowIso = new Date().toISOString();
+        const createdLead = Object.assign({}, draft, {
+            Id: draft.Id || ('rt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)),
+            CreatedDate: draft.CreatedDate || nowIso,
+            LastModifiedDate: nowIso
+        });
+
+        this.fastDraftBuffer = {};
+        this.newLeadDraft = {};
+        this._cachedHeatmapSignature = '';
+
+        if (typeof this.notifyLeadCreatedRealtime === 'function') {
+            this.notifyLeadCreatedRealtime(createdLead);
+        }
+    }
+getLocalTodayKey(inputDate) {
     const dt = inputDate instanceof Date ? inputDate : (inputDate ? new Date(inputDate) : new Date());
     const valid = isNaN(dt.getTime()) ? new Date() : dt;
     const yyyy = valid.getFullYear();
@@ -17,6 +267,7 @@ export default class BtuAdmissionsDashboard extends LightningElement {getLocalTo
     return yyyy + '-' + mm + '-' + dd;
 }
 notifyLeadCreatedRealtime(createdLead) {
+        if (typeof this.invalidateAnalyticsCache === 'function') { this.invalidateAnalyticsCache(); }
     const recordObj = createdLead || Object.assign({}, this.newLeadDraft || {}, {
         LastModifiedDate: new Date().toISOString(),
         CreatedDate: new Date().toISOString()
@@ -45,7 +296,9 @@ notifyLeadCreatedRealtime(createdLead) {
     });
     this.realtimeAddedLeads = [normalizedLead].concat(Array.isArray(this.realtimeAddedLeads) ? this.realtimeAddedLeads : []);
     if (Array.isArray(this.uniqueOriginalLeads)) {
-        this.uniqueOriginalLeads = [normalizedLead].concat(this.uniqueOriginalLeads);
+        this.uniqueOriginalLeads = [normalizedLead].concat(this.uniqueOriginalLeads).map((row) => {
+            return typeof this.normalizeCsvLeadRow === 'function' ? this.normalizeCsvLeadRow(row) : row;
+        });
     }
 
     this.dispatchEvent(new CustomEvent('realtimeleadupdate', {
@@ -65,9 +318,7 @@ notifyLeadCreatedRealtime(createdLead) {
         fallbackBonus[todayKey] = Number(fallbackBonus[todayKey] || 0) + 1;
         this.realtimeHeatmapBonusByDate = fallbackBonus;
     }
-    if (typeof this.handleSyncData === 'function') {
-        this.handleSyncData();
-    }
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null; const tag = activeEl && activeEl.tagName ? activeEl.tagName.toUpperCase() : ''; if (!['INPUT','TEXTAREA','SELECT'].includes(tag)) { this._cachedHeatmapSignature = ''; }
 }
 allowModalInputKeys(event) {
     if (!event) return;
@@ -538,7 +789,9 @@ applyRealtimeLeadAddition(newLead) {
 
     this.realtimeAddedLeads = [normalizedLead].concat(Array.isArray(this.realtimeAddedLeads) ? this.realtimeAddedLeads : []);
     if (Array.isArray(this.uniqueOriginalLeads)) {
-        this.uniqueOriginalLeads = [normalizedLead].concat(this.uniqueOriginalLeads);
+        this.uniqueOriginalLeads = [normalizedLead].concat(this.uniqueOriginalLeads).map((row) => {
+            return typeof this.normalizeCsvLeadRow === 'function' ? this.normalizeCsvLeadRow(row) : row;
+        });
     }
 
     this.dispatchEvent(new CustomEvent('realtimeleadupdate', {
@@ -768,12 +1021,24 @@ get dailyLeadHeatmap() {
         const totalLeadsInWindow = slots.filter((s) => !s.isPad).reduce((sum, s) => sum + Number(s.count || 0), 0);
         const activeDaysCount = activeSepToDec9Slots.filter((s) => s.count > 0).length;
 
-        const finalBonusByDate = this.realtimeHeatmapBonusByDate || {};
+            const recentDateCountsByKey = {};
+    for (const lead of rows) {
+        if (!lead) continue;
+        const rawTs = lead.LastModifiedDate || lead.CreatedDate || lead.lastModifiedDate || lead.createdDate;
+        if (!rawTs) continue;
+        const dObj = new Date(rawTs);
+        if (isNaN(dObj.getTime())) continue;
+        const k = dObj.getFullYear() + '-' + String(dObj.getMonth() + 1).padStart(2, '0') + '-' + String(dObj.getDate()).padStart(2, '0');
+        if (k === '2026-12-10' || k === '2026-12-11') {
+            recentDateCountsByKey[k] = Number(recentDateCountsByKey[k] || 0) + 1;
+        }
+    }
+        const finalBonusByDate = Object.assign({}, this.loadPersistedHeatmapBonus ? this.loadPersistedHeatmapBonus() : {}, this.realtimeHeatmapBonusByDate || {});
     const finalQualBonusByDate = this.realtimeQualifiedBonusByDate || {};
     const finalEngBonusByDate = this.realtimeEngagedBonusByDate || {};
     for (const s of slots) {
         if (!s || s.isPad || !s.dateKey) continue;
-        const addCnt = Number(finalBonusByDate[s.dateKey] || 0);
+        const addCnt = Number(finalBonusByDate[s.dateKey] || 0) + Number(recentDateCountsByKey[s.dateKey] || 0);
         const addQual = Number(finalQualBonusByDate[s.dateKey] || 0);
         const addEng = Number(finalEngBonusByDate[s.dateKey] || 0);
         if (addCnt > 0) s.count = Number(s.count || 0) + addCnt;

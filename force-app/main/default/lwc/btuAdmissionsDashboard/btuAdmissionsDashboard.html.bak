@@ -1,0 +1,859 @@
+<template>
+    <div class="btu-shell">
+        <div class="btu-wrap">
+            <!-- Top Navigation Strip -->
+            <header class="btu-header">
+                <div class="btu-tabs" role="tablist" aria-label="Workspace Views">
+                    <button type="button" class={admissionsTabClass} data-view="ADMISSIONS" onclick={handleSwitchView}>BTU Student Lifecycle Dashboard</button>
+                    <button type="button" class={coursesTabClass} data-view="COURSES" onclick={handleSwitchView}>Courses &amp; Programs</button>
+                    <button type="button" class={feesTabClass} data-view="FEES" onclick={handleSwitchView}>Student Fees &amp; Clearance</button>
+                </div>
+                <div class="btu-header-actions">
+                    <button type="button" class="btu-btn btu-btn-outline" onclick={openLeadModal}>+ Lead</button>
+                    <button type="button" class="btu-btn btu-btn-outline" onclick={openAppModal}>+ Application</button>
+                    <button type="button" class="btu-btn btu-btn-outline" onclick={triggerCsvImport}>Import CSV</button>
+                    <button type="button" class="btu-btn btu-btn-outline" onclick={handleExportCsv}>Export CSV</button>
+                    <button type="button" class="btu-btn btu-btn-primary" onclick={handleRefresh}>Sync Data</button>
+                    <input type="file" accept=".csv" class="btu-hidden-file" onchange={handleCsvFileChange} />
+                </div>
+            </header>
+
+            <!-- Title & View-Specific Filters -->
+            <section class="btu-card">
+                <div class="btu-title-bar">
+                    <div>
+                        <h1 class="btu-title">Student Lifecycle Dashboard</h1>
+                        <p class="btu-subtitle">
+                            Scope: <strong>{activeScopeLabel}</strong> &bull; Avg Score: <strong>{avgPercentile}%ile</strong> &bull; Open Tasks: <strong>{openTasksCount}</strong>
+                        </p>
+                    </div>
+                    <button type="button" class="btu-btn btu-btn-reset" onclick={handleResetAll}>Reset Filters</button>
+                </div>
+
+                <template if:true={hasActiveFilters}>
+                    <div class="btu-active-filters slds-m-top_x-small">
+                        <span class="btu-active-lbl">Active Filters:</span>
+                        <template for:each={activeFilterChips} for:item="chip">
+                            <span key={chip.key} class="btu-filter-chip" data-filter={chip.key} onclick={handleClearSingleFilter}>
+                                {chip.label} &times;
+                            </span>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- VIEW 1 FILTERS: BTU Student Lifecycle Dashboard (Admissions, Demographics & Geography) -->
+                <template if:true={isAdmissionsTab}>
+                    <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-top_small">
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Student Stage" value={selectedStageFilter} options={stageFilterOptions} onchange={handleStageFilterChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="State" value={selectedState} options={stateOptions} onchange={handleStateChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Nationality" value={selectedNationality} options={nationalityOptions} onchange={handleNationalityChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Religion" value={selectedReligion} options={religionOptions} onchange={handleReligionChange}></lightning-combobox>
+                        </div>
+                    </div>
+                    <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-top_x-small">
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Gender" value={selectedGender} options={genderOptions} onchange={handleGenderChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Campus" value={selectedCampus} options={campusOptions} onchange={handleCampusChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Source" value={selectedSource} options={sourceOptions} onchange={handleSourceChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-input type="search" label="Search Applicant / State" placeholder="Name, state, religion..." value={searchTerm} onchange={handleSearchChange}></lightning-input>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- VIEW 2 FILTERS: Courses & Programs (Academic Tracks, Degrees & Rounds) -->
+                <template if:true={isCoursesTab}>
+                    <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-top_small">
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Course / Program" value={selectedProgram} options={programOptions} onchange={handleProgramChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_2-of-12">
+                            <lightning-combobox label="Degree Level" value={selectedDegree} options={degreeOptions} onchange={handleDegreeChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_2-of-12">
+                            <lightning-combobox label="Campus" value={selectedCampus} options={campusOptions} onchange={handleCampusChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_2-of-12">
+                            <lightning-combobox label="Intake Round" value={selectedRound} options={roundOptions} onchange={handleRoundChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-input type="search" label="Search Course / Track" placeholder="B.Tech CS, MBA, UG, PG..." value={searchTerm} onchange={handleSearchChange}></lightning-input>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- VIEW 3 FILTERS: Student Fees & Clearance (Fee Heads & Payment Status) -->
+                <template if:true={isFeesTab}>
+                    <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-top_small">
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Fee Head" value={selectedFeeCategory} options={feeCategoryOptions} onchange={handleFeeCategoryChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Payment Status" value={selectedPaymentStatus} options={paymentStatusOptions} onchange={handlePaymentStatusChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-combobox label="Course" value={selectedProgram} options={programOptions} onchange={handleProgramChange}></lightning-combobox>
+                        </div>
+                        <div class="slds-col slds-size_1-of-1 slds-small-size_6-of-12 slds-medium-size_3-of-12">
+                            <lightning-input type="search" label="Search Student / Fee" placeholder="Student name, course, status..." value={searchTerm} onchange={handleSearchChange}></lightning-input>
+                        </div>
+                    </div>
+                </template>
+            </section>
+
+            <template if:true={isLoading}>
+                <div class="btu-card btu-edu-loader" role="status" aria-live="polite">
+                    <div class="btu-edu-icon-track">
+                        <div class="btu-edu-icon-badge btu-icon-cap">
+                            <svg viewBox="0 0 36 36" class="btu-edu-svg">
+                                <polygon points="18,6 34,13 18,20 2,13" fill="#6F42C1"></polygon>
+                                <path d="M9,16.5 V24 C9,27 13.2,29.5 18,29.5 C22.8,29.5 27,27 27,24 V16.5" fill="none" stroke="#007BFF" stroke-width="2.4" stroke-linecap="round"></path>
+                            </svg>
+                        </div>
+                        <div class="btu-edu-icon-badge btu-icon-book">
+                            <svg viewBox="0 0 36 36" class="btu-edu-svg">
+                                <path d="M18,9 C14.5,7 9.5,7 6,8.5 V27.5 C9.5,26 14.5,26 18,28 C21.5,26 26.5,26 30,27.5 V8.5 C26.5,7 21.5,7 18,9 Z" fill="#ffffff" stroke="#007BFF" stroke-width="2.2"></path>
+                                <line x1="18" y1="9" x2="18" y2="28" stroke="#6F42C1" stroke-width="2"></line>
+                            </svg>
+                        </div>
+                        <div class="btu-edu-icon-badge btu-icon-seal">
+                            <svg viewBox="0 0 36 36" class="btu-edu-svg">
+                                <circle cx="18" cy="15" r="9" fill="#f3e8ff" stroke="#6F42C1" stroke-width="2.2"></circle>
+                                <polyline points="14,15 17,18 22.5,12.5" fill="none" stroke="#00CCCC" stroke-width="2.4" stroke-linecap="round"></polyline>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="btu-edu-loader-title">Preparing BTU Campus360</div>
+                    <p class="btu-subtitle">Loading records for the active workspace view...</p>
+                </div>
+            </template>
+
+            <template if:true={errorMessage}>
+                <div class="btu-error" role="alert">{errorMessage}</div>
+            </template>
+
+            <template if:true={hasData}>
+                <!-- ==================== TAB 1: BTU COMMAND CENTER ==================== -->
+                <template if:true={isAdmissionsTab}>
+                    <section class="btu-kpi-grid">
+                        <div class="btu-kpi-card">
+                            <div class="btu-kpi-top">
+                                <span class="btu-kpi-lbl">Total Leads</span>
+                            </div>
+                            <div class="btu-kpi-num">{totalLeads}</div>
+                            <div class="btu-kpi-sub">All Salesforce Lead records</div>
+                        </div>
+                        <div class="btu-kpi-card">
+                            <div class="btu-kpi-top">
+                                <span class="btu-kpi-lbl">Total Accounts</span>
+                                <span class="btu-pill-badge btu-badge-blue">Salesforce</span>
+                            </div>
+                            <div class="btu-kpi-num">{totalAccounts}</div>
+                            <div class="btu-kpi-sub">All Salesforce Account records</div>
+                        </div>
+                        <div class="btu-kpi-card">
+                            <div class="btu-kpi-top">
+                                <span class="btu-kpi-lbl">Leads + Accounts</span>
+                                <span class="btu-pill-badge btu-badge-teal">Combined</span>
+                            </div>
+                            <div class="btu-kpi-num">{totalLeadsAndAccounts}</div>
+                            <div class="btu-kpi-sub">Combined record total</div>
+                        </div>
+                        <div class="btu-kpi-card">
+                            <div class="btu-kpi-top">
+                                <span class="btu-kpi-lbl">Applications</span>
+                                <span class="btu-pill-badge btu-badge-blue">{avgPercentile}%ile</span>
+                            </div>
+                            <div class="btu-kpi-num">{totalApplications}</div>
+                            <div class="btu-kpi-sub">Pipeline records</div>
+                        </div>
+                        <div class="btu-kpi-card">
+                            <div class="btu-kpi-top">
+                                <span class="btu-kpi-lbl">Enrolled</span>
+                                <span class="btu-pill-badge btu-badge-cyan">{yieldRate}% yield</span>
+                            </div>
+                            <div class="btu-kpi-num">{enrolledCount}</div>
+                            <div class="btu-kpi-sub">{admittedCount} offers / admissions</div>
+                        </div>
+                        <div class="btu-kpi-card">
+                            <div class="btu-kpi-top">
+                                <span class="btu-kpi-lbl">Fees Collected</span>
+                                <span class="btu-pill-badge btu-badge-teal">{paginatedRegistryApps.length} rows</span>
+                            </div>
+                            <div class="btu-kpi-num-sm">{formattedTuition}</div>
+                            <div class="btu-kpi-sub">Tuition &amp; fee clearance</div>
+                        </div>
+                    </section>
+
+                    <section class="btu-two-col">
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Nationality &amp; Campus Split</h2>
+                                    <p class="btu-card-sub">Click nationality or campus bar to filter</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-blue">Demographics</span>
+                            </div>
+                            <div class="btu-split-row slds-m-bottom_small">
+                                <template for:each={nationalityCards} for:item="nc">
+                                    <div key={nc.label} class={nc.cardClass} data-nat={nc.label} onclick={handleNationalityBarClick}>
+                                        <div class="btu-split-pct">{nc.sharePercent}%</div>
+                                        <div class="btu-split-lbl">{nc.label}</div>
+                                        <div class="btu-split-cnt">{nc.count} records</div>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="btu-bars">
+                                <template for:each={campusCards} for:item="cc">
+                                    <div key={cc.label} class="btu-bar-item" data-campus={cc.label} onclick={handleCampusBarClick}>
+                                        <div class="btu-bar-top">
+                                            <strong>{cc.label}</strong>
+                                            <span>{cc.count} ({cc.sharePercent}%)</span>
+                                        </div>
+                                        <div class="btu-track"><div class="btu-fill-teal" style={cc.barStyle}></div></div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Gender Breakdown</h2>
+                                    <p class="btu-card-sub">Click any doughnut segment or pill to filter</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-cyan">Doughnut</span>
+                            </div>
+
+                            <div class="btu-donut-layout">
+                                <svg viewBox="0 0 160 160" class="btu-donut-svg" role="img" aria-label="Gender Breakdown Doughnut Chart">
+                                    <circle cx="80" cy="80" r="52" fill="none" stroke="#e2e8f0" stroke-width="22"></circle>
+                                    <template for:each={genderDonutSegments} for:item="seg">
+                                        <circle
+                                            key={seg.value}
+                                            cx="80"
+                                            cy="80"
+                                            r="52"
+                                            fill="none"
+                                            stroke={seg.color}
+                                            stroke-width="22"
+                                            stroke-dasharray={seg.dashArray}
+                                            stroke-dashoffset={seg.dashOffset}
+                                            transform="rotate(-90 80 80)"
+                                            class="btu-donut-slice"
+                                            data-gender={seg.value}
+                                            onclick={handleGenderPillClick}>
+                                        </circle>
+                                    </template>
+                                    <text x="80" y="76" text-anchor="middle" class="btu-donut-total">{genderTotalCount}</text>
+                                    <text x="80" y="92" text-anchor="middle" class="btu-donut-sub">Records</text>
+                                </svg>
+
+                                <div class="btu-donut-legend">
+                                    <template for:each={genderDonutSegments} for:item="seg">
+                                        <div key={seg.value} class={seg.legendClass} data-gender={seg.value} onclick={handleGenderPillClick}>
+                                            <span class="btu-swatch" style={seg.swatchStyle}></span>
+                                            <span class="btu-legend-name">{seg.label}</span>
+                                            <span class="btu-legend-val"><strong>{seg.count}</strong> ({seg.sharePercent}%)</span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="btu-pills slds-m-top_medium">
+                                <template for:each={genderFilterPills} for:item="gp">
+                                    <button type="button" key={gp.value} data-gender={gp.value} class={gp.chipClass} onclick={handleGenderPillClick}>
+                                        {gp.label}: <strong>{gp.count}</strong>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Religion Breakdown</h2>
+                                    <p class="btu-card-sub">Click a segment or label to filter</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-cyan">Doughnut</span>
+                            </div>
+
+                            <div class="btu-donut-layout">
+                                <svg viewBox="0 0 160 160" class="btu-donut-svg" role="img" aria-label="Religion Breakdown Doughnut Chart">
+                                    <circle cx="80" cy="80" r="52" fill="none" stroke="#e2e8f0" stroke-width="22"></circle>
+                                    <template for:each={religionDonutSegments} for:item="seg">
+                                        <circle
+                                            key={seg.value}
+                                            cx="80"
+                                            cy="80"
+                                            r="52"
+                                            fill="none"
+                                            stroke={seg.color}
+                                            stroke-width="22"
+                                            stroke-dasharray={seg.dashArray}
+                                            stroke-dashoffset={seg.dashOffset}
+                                            transform="rotate(-90 80 80)"
+                                            class="btu-donut-slice btu-religion-slice"
+                                            data-religion={seg.value}
+                                            onclick={handleReligionPillClick}>
+                                        </circle>
+                                    </template>
+                                    <text x="80" y="76" text-anchor="middle" class="btu-donut-total">{religionTotalCount}</text>
+                                    <text x="80" y="92" text-anchor="middle" class="btu-donut-sub">Records</text>
+                                </svg>
+
+                                <div class="btu-donut-legend btu-religion-legend">
+                                    <template for:each={religionDonutSegments} for:item="seg">
+                                        <div key={seg.value} class={seg.legendClass} data-religion={seg.value} onclick={handleReligionPillClick}>
+                                            <span class="btu-swatch" style={seg.swatchStyle}></span>
+                                            <span class="btu-legend-name">{seg.label}</span>
+                                            <span class="btu-legend-val"><strong>{seg.count}</strong> ({seg.sharePercent}%)</span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="btu-pills slds-m-top_medium">
+                                <template for:each={religionFilterPills} for:item="rp">
+                                    <button type="button" key={rp.value} data-religion={rp.value} class={rp.chipClass} onclick={handleReligionPillClick}>
+                                        {rp.label}: <strong>{rp.count}</strong>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Source Breakdown</h2>
+                                    <p class="btu-card-sub">Click a segment or label to filter</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-cyan">Doughnut</span>
+                            </div>
+
+                            <div class="btu-donut-layout">
+                                <svg viewBox="0 0 160 160" class="btu-donut-svg" role="img" aria-label="Source Breakdown Doughnut Chart">
+                                    <circle cx="80" cy="80" r="52" fill="none" stroke="#e2e8f0" stroke-width="22"></circle>
+                                    <template for:each={sourceDonutSegments} for:item="seg">
+                                        <circle
+                                            key={seg.value}
+                                            cx="80"
+                                            cy="80"
+                                            r="52"
+                                            fill="none"
+                                            stroke={seg.color}
+                                            stroke-width="22"
+                                            stroke-dasharray={seg.dashArray}
+                                            stroke-dashoffset={seg.dashOffset}
+                                            transform="rotate(-90 80 80)"
+                                            class="btu-donut-slice btu-source-slice"
+                                            data-source={seg.value}
+                                            onclick={handleSourcePillClick}>
+                                        </circle>
+                                    </template>
+                                    <text x="80" y="76" text-anchor="middle" class="btu-donut-total">{sourceTotalCount}</text>
+                                    <text x="80" y="92" text-anchor="middle" class="btu-donut-sub">Records</text>
+                                </svg>
+
+                                <div class="btu-donut-legend btu-source-legend">
+                                    <template for:each={sourceDonutSegments} for:item="seg">
+                                        <div key={seg.value} class={seg.legendClass} data-source={seg.value} onclick={handleSourcePillClick}>
+                                            <span class="btu-swatch" style={seg.swatchStyle}></span>
+                                            <span class="btu-legend-name">{seg.label}</span>
+                                            <span class="btu-legend-val"><strong>{seg.count}</strong> ({seg.sharePercent}%)</span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="btu-pills slds-m-top_medium">
+                                <template for:each={sourceFilterPills} for:item="sp">
+                                    <button type="button" key={sp.value} data-source={sp.value} class={sp.chipClass} onclick={handleSourcePillClick}>
+                                        {sp.label}: <strong>{sp.count}</strong>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+        </section>
+
+                    <section class="btu-card">
+                        <div class="btu-card-head">
+                            <div>
+                                <h2 class="btu-card-title">India Location Map &amp; State Breakdown</h2>
+                                <p class="btu-card-sub">Click any state to filter by state</p>
+                            </div>
+                            <button type="button" class="btu-btn btu-btn-reset" onclick={handleClearState}>All States</button>
+                        </div>
+                        <c-btu-india-state-map
+                            selected-state={selectedState}
+                            records={filteredRecentApps}
+                            onstateclick={handleMapStateEvent}>
+                        </c-btu-india-state-map>
+                    </section>
+
+                    <template if:true={hasActiveFilters}>
+                        <section class="btu-card btu-lead-details slds-m-top_medium" data-section="filtered-records">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Filtered Applicant &amp; Lead Details</h2>
+                                    <p class="btu-card-sub">Applicant and lead records matching the selected filters</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-blue">{filteredRecordRows.length} records</span>
+                            </div>
+                            <template if:true={hasFilteredRecords}>
+                                <div class="slds-scrollable_x">
+                                    <table class="btu-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Type</th>
+                                                <th scope="col">Name</th>
+                                                <th scope="col">Status</th>
+                                                <th scope="col">Source</th>
+                                                <th scope="col">Course</th>
+                                                <th scope="col">State</th>
+                                                <th scope="col">Nationality</th>
+                                                <th scope="col">Gender</th>
+                                                <th scope="col">Religion</th>
+                                                <th scope="col">Email</th>
+                                                <th scope="col">Phone</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template for:each={filteredRecordRows} for:item="record">
+                                                <tr key={record.id} data-record-type={record.recordType} class="btu-registry-row">
+                                                    <td>{record.recordType}</td>
+                                                    <td class="btu-td-bold"><a href={record.recordUrl} class="btu-link">{record.applicantName}</a></td>
+                                                    <td>{record.status}</td>
+                                                    <td>{record.leadSource}</td>
+                                                    <td>{record.program}</td>
+                                                    <td>{record.indianState}</td>
+                                                    <td>{record.nationalityType}</td>
+                                                    <td>{record.gender}</td>
+                                                    <td>{record.religion}</td>
+                                                    <td>{record.email}</td>
+                                                    <td>{record.phone}</td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </template>
+                            <template if:false={hasFilteredRecords}>
+                                <div class="btu-empty">No applicants or leads match the selected filters.</div>
+                            </template>
+                        </section>
+                    </template>
+
+                </template>
+                <!-- ==================== TAB 2: COURSES & PROGRAMS ==================== -->
+                <template if:true={isCoursesTab}>
+                    <section class="btu-two-col">
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Course Enrollment Volume</h2>
+                                    <p class="btu-card-sub">Click a program to filter by course</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-purple">{courseCards.length} courses</span>
+                            </div>
+                            <div class="btu-bars">
+                                <template for:each={courseCards} for:item="c">
+                                    <div key={c.label} class="btu-bar-item" data-program={c.label} onclick={handleCourseRowClick}>
+                                        <div class="btu-bar-top">
+                                            <strong>{c.label}</strong>
+                                            <span>{c.count} ({c.sharePercent}%)</span>
+                                        </div>
+                                        <div class="btu-track"><div class="btu-fill-purple" style={c.barStyle}></div></div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Average Entrance Percentile by Course</h2>
+                                    <p class="btu-card-sub">Merit benchmark across active programs</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-blue">{avgPercentile}%ile avg</span>
+                            </div>
+                            <div class="btu-bars">
+                                <template for:each={courseScoreBars} for:item="cs">
+                                    <div key={cs.label} class="btu-bar-item" data-program={cs.label} onclick={handleCourseRowClick}>
+                                        <div class="btu-bar-top">
+                                            <strong>{cs.label}</strong>
+                                            <span>{cs.avgScore}%ile</span>
+                                        </div>
+                                        <div class="btu-track"><div class="btu-fill-teal" style={cs.scoreBarStyle}></div></div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="btu-card">
+                        <div class="btu-card-head">
+                            <div>
+                                <h2 class="btu-card-title">Courses &amp; Program Tracks Directory</h2>
+                                <p class="btu-card-sub">Click a row to filter by course</p>
+                            </div>
+                            <span class="btu-pill-badge btu-badge-purple">{courseCards.length} programs</span>
+                        </div>
+                        <div class="slds-scrollable_x">
+                            <table class="btu-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Course / Program</th>
+                                        <th scope="col">Records</th>
+                                        <th scope="col">Share</th>
+                                        <th scope="col">Avg Score</th>
+                                        <th scope="col">Fee Collected</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={courseCards} for:item="c">
+                                        <tr data-course={c.label} class="btu-registry-row" onclick={handleCourseFilterChange} key={c.label}>
+                                            <td class="btu-td-bold">{c.label}</td>
+                                            <td class="btu-td-num">{c.count}</td>
+                                            <td class="btu-td-num">{c.sharePercent}%</td>
+                                            <td class="btu-td-num">{c.avgScore}%ile</td>
+                                            <td class="btu-td-num">{c.formattedAmount}</td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </template>
+
+                <!-- ==================== TAB 3: STUDENT FEES & CLEARANCE ==================== -->
+                <template if:true={isFeesTab}>
+                    <section class="btu-two-col">
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Fee Collection Summary</h2>
+                                    <p class="btu-card-sub">Paid vs. Not Paid across matching records</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-teal">{formattedTuition}</span>
+                            </div>
+                            <div class="btu-bars">
+                                <div class="btu-bar-item">
+                                    <div class="btu-bar-top">
+                                        <strong>Paid Records</strong>
+                                        <span>{paidTotalCount} ({paidSharePercent}%)</span>
+                                    </div>
+                                    <div class="btu-track"><div class="btu-fill-teal" style={paidBarStyle}></div></div>
+                                </div>
+                                <div class="btu-bar-item">
+                                    <div class="btu-bar-top">
+                                        <strong>Not Paid Records</strong>
+                                        <span>{unpaidTotalCount} ({unpaidSharePercent}%)</span>
+                                    </div>
+                                    <div class="btu-track"><div class="btu-fill-purple" style={unpaidBarStyle}></div></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="btu-card">
+                            <div class="btu-card-head">
+                                <div>
+                                    <h2 class="btu-card-title">Fee Categories</h2>
+                                    <p class="btu-card-sub">College, Hostel, Library &amp; Exam fees</p>
+                                </div>
+                                <span class="btu-pill-badge btu-badge-blue">{feeCards.length} heads</span>
+                            </div>
+                            <div class="btu-fee-grid">
+                                <template for:each={feeCards} for:item="fc">
+                                    <div key={fc.feeKey} class={fc.cardClass} data-fee={fc.feeKey} onclick={handleFeeCardClick}>
+                                        <div class="btu-fee-top">
+                                            <strong>{fc.label}</strong>
+                                            <span class="btu-link">{fc.formattedAmt}</span>
+                                        </div>
+                                        <div class="btu-fee-badges">
+                                            <span class="btu-paid">Paid: {fc.paidCount}</span>
+                                            <span class="btu-due">Not Paid: {fc.unpaidCount}</span>
+                                        </div>
+                                        <div class="btu-track slds-m-top_x-small">
+                                            <div class="btu-fill-purple" style={fc.paidBarStyle}></div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="btu-card">
+                        <div class="btu-card-head">
+                            <div>
+                                <h2 class="btu-card-title">Student Fee &amp; Clearance Ledger</h2>
+                                <p class="btu-card-sub">Payment status per student record</p>
+                            </div>
+                            <span class="btu-pill-badge btu-badge-blue">{paginatedRegistryApps.length} records</span>
+                        </div>
+                        <template if:true={hasRegistryRows}>
+                            <div class="slds-scrollable_x">
+                                <table class="btu-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Applicant</th>
+                                            <th scope="col">Course</th>
+                                            <th scope="col">Campus</th>
+                                            <th scope="col">Stage</th>
+                                            <th scope="col">Payment Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={registryDisplayApps} for:item="app">
+                                            <tr data-name={app.applicantName} data-stage={app.status} data-course={app.program} data-degree={app.degreeLevel} data-state={app.indianState} data-nationality={app.nationalityType} data-campus={app.campus} data-religion={app.religion} data-gender={app.gender} class="btu-registry-row" onclick={handleInspectApplicantRow} key={app.id}>
+                                                <td class="btu-td-bold"><a href={app.recordUrl} class="btu-link">{app.applicantName}</a></td>
+                                                <td>{app.program}</td>
+                                                <td>{app.campus}</td>
+                                                <td><span class="btu-stage">{app.status}</span></td>
+                                                <td class="btu-td-num">{app.feeStatusSummary}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </template>
+                        <template if:false={hasRegistryRows}>
+                            <div class="btu-empty">No fee records match the selected filters. Click <strong>Reset Filters</strong>.</div>
+                        </template>
+                    </section>
+                </template>
+            </template>
+        </div>
+
+        <!-- Quick Lead Modal -->
+        <template if:true={showLeadModal}>
+            <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
+                    <header class="slds-modal__header">
+                        <h2 class="slds-text-heading_medium">New Admissions Lead</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
+                        <lightning-input label="First Name" value={leadForm.firstName} data-field="firstName" onchange={handleLeadInput}></lightning-input>
+                        <lightning-input label="Last Name" value={leadForm.lastName} data-field="lastName" onchange={handleLeadInput} required></lightning-input>
+                        <lightning-input type="email" label="Email" value={leadForm.email} data-field="email" onchange={handleLeadInput} required></lightning-input>
+                        <lightning-input type="tel" label="Phone" value={leadForm.phone} data-field="phone" onchange={handleLeadInput}></lightning-input>
+                        <lightning-combobox label="Course / Program" value={leadForm.program} options={modalProgramOptions} data-field="program" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-combobox label="Degree Level" value={leadForm.degreeLevel} options={modalDegreeOptions} data-field="degreeLevel" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-combobox label="Indian State" value={leadForm.indianState} options={modalStateOptions} data-field="indianState" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-combobox label="Nationality" value={leadForm.nationalityType} options={modalNationalityOptions} data-field="nationalityType" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-combobox label="Gender" value={leadForm.gender} options={modalGenderOptions} data-field="gender" onchange={handleLeadInput}></lightning-combobox>
+                        <lightning-combobox label="Religion" value={leadForm.religion} options={modalReligionOptions} data-field="religion" onchange={handleLeadInput}></lightning-combobox>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Save Lead" variant="brand" onclick={submitQuickLead}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Quick Application Modal -->
+        <template if:true={showAppModal}>
+            <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
+                    <header class="slds-modal__header">
+                        <h2 class="slds-text-heading_medium">New Student Application</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium" onkeydown={allowModalInputKeys} onkeyup={allowModalInputKeys}>
+                        <lightning-input label="Student Full Name" value={appForm.studentName} data-field="studentName" onchange={handleAppInput} required></lightning-input>
+                        <lightning-combobox label="Student Stage" value={appForm.stage} options={modalStageOptions} data-field="stage" onchange={handleAppInput}></lightning-combobox>
+                        <lightning-combobox label="Course / Program" value={appForm.program} options={modalProgramOptions} data-field="program" onchange={handleAppInput}></lightning-combobox>
+                        <lightning-input type="number" label="Entrance Percentile" value={appForm.percentile} step="0.1" data-field="percentile" onchange={handleAppInput}></lightning-input>
+                        <lightning-input type="number" label="Fee Paid (INR)" value={appForm.feePaid} data-field="feePaid" onchange={handleAppInput}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeModals} class="slds-m-right_x-small"></lightning-button>
+                        <lightning-button label="Submit Application" variant="brand" onclick={submitQuickApp}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+
+
+<section class="slds-card slds-m-top_medium btu-analytics-shell" data-id="btu-monthly-daily-analytics">
+    <div class="btu-analytics-header">
+        <div>
+            <h2 class="btu-analytics-title">Monthly Lead Analysis &amp; 2026 Daily Heatmap (53 Weeks x 7 Days)</h2>
+            <p class="btu-analytics-subtitle">
+                Live view: <strong>{activeTimeFilterLabel}</strong> | Latest record timestamp: <strong>{dailyLeadHeatmap.lastSyncText}</strong>
+            </p>
+        </div>
+        <div class="btu-analytics-actions">
+            <button type="button" class="slds-button slds-button_brand" onclick={handleRefreshLiveTimeData}>Refresh Live Data</button>
+            <button type="button" class="slds-button slds-button_neutral" onclick={handleClearLeadTimeFilter}>Clear Filter</button>
+        </div>
+    </div>
+    <div class="slds-card__body slds-p-around_medium">
+        <div class="slds-grid slds-wrap slds-gutters_medium">
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_5-of-12">
+                <div class="btu-trend-card">
+                    <div class="btu-trend-kpis">
+                        <div class="btu-trend-kpi">
+                            <span class="btu-dot btu-dot-cyan"></span>
+                            <span class="btu-trend-num">{monthlyLineChartData.sumTotal}</span>
+                            <span class="btu-trend-lbl">Total</span>
+                        </div>
+                        <div class="btu-trend-kpi">
+                            <span class="btu-dot btu-dot-blue"></span>
+                            <span class="btu-trend-num">{monthlyLineChartData.sumEngaged}</span>
+                            <span class="btu-trend-lbl">Engaged</span>
+                        </div>
+                        <div class="btu-trend-kpi">
+                            <span class="btu-dot btu-dot-emerald"></span>
+                            <span class="btu-trend-num">{monthlyLineChartData.sumQualified}</span>
+                            <span class="btu-trend-lbl">Qualified</span>
+                        </div>
+                    </div>
+                    <svg class="btu-line-svg" viewBox="0 0 460 165" role="img" aria-label="Monthly Leads Smooth Trend">
+                    <defs>
+                        <linearGradient id="btuTotalGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.24"></stop>
+                            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.01"></stop>
+                        </linearGradient>
+                        <linearGradient id="btuEngagedGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#2563eb" stop-opacity="0.16"></stop>
+                            <stop offset="100%" stop-color="#2563eb" stop-opacity="0.0"></stop>
+                        </linearGradient>
+                    </defs>
+                    <line x1="44" y1="24" x2="416" y2="24" class="btu-grid-line"></line>
+                    <line x1="44" y1="63" x2="416" y2="63" class="btu-grid-line"></line>
+                    <line x1="44" y1="102" x2="416" y2="102" class="btu-grid-line"></line>
+                    <line x1="44" y1="142" x2="416" y2="142" class="btu-grid-line btu-base-line"></line>
+                    <path d={monthlyLineChartData.totalAreaPath} fill="url(#btuTotalGrad)"></path>
+                    <path d={monthlyLineChartData.engagedAreaPath} fill="url(#btuEngagedGrad)"></path>
+                    <path d={monthlyLineChartData.totalPath} class="btu-line-cyan" fill="none"></path>
+                    <path d={monthlyLineChartData.engagedPath} class="btu-line-blue" fill="none"></path>
+                    <path d={monthlyLineChartData.qualifiedPath} class="btu-line-emerald" fill="none"></path>
+                    <template for:each={monthlyLineChartData.pointsTotal} for:item="pt">
+                        <g key={pt.key}>
+                            <circle cx={pt.x} cy={pt.y} r="5" class="btu-pt-cyan"></circle>
+                            <text x={pt.x} y={pt.labelY} text-anchor="middle" class="btu-pt-val">{pt.count}</text>
+                        </g>
+                    </template>
+                    <template for:each={monthlyLineChartData.pointsEngaged} for:item="pe">
+                        <circle key={pe.key} cx={pe.x} cy={pe.y} r="3.8" class="btu-pt-blue"></circle>
+                    </template>
+                    <template for:each={monthlyLineChartData.pointsQualified} for:item="pq">
+                        <circle key={pq.key} cx={pq.x} cy={pq.y} r="3.5" class="btu-pt-emerald"></circle>
+                    </template>
+                </svg>
+                    <div class="btu-month-pills">
+                        <template for:each={monthlyLeadAnalysis} for:item="m">
+                            <button type="button" key={m.key} class={m.cardClass} data-month={m.key} title={m.latestFormatted} onclick={handleSelectLeadMonth}>
+                                <span class="btu-pill-m">{m.label}</span>
+                                <span class="btu-pill-c">{m.count} ({m.convPct}%)</span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_7-of-12">
+                <div class="btu-y26-card">
+                    <div class="btu-heatmap-top">
+                        <span><strong>{dailyLeadHeatmap.totalLeadsInWindow}</strong> leads across Sep 1 - Dec 9, 2026 (min 1/day; 0 after Dec 9)</span>
+                        <span>Active days: <strong>{dailyLeadHeatmap.activeDaysCount}</strong></span>
+                    </div>
+                    <div class="btu-y26-wrap">
+                        <div class="btu-y26-months">
+                            <template for:each={dailyLeadHeatmap.monthHeaders} for:item="mh">
+                                <span key={mh.key} class="btu-y26-month-lbl" style={mh.style}>{mh.label}</span>
+                            </template>
+                        </div>
+                        <div class="btu-y26-body">
+                            <div class="btu-y26-weekdays">
+                                <template for:each={dailyLeadHeatmap.weekdayLabels} for:item="wd">
+                                    <span key={wd} class="btu-y26-wd-lbl">{wd}</span>
+                                </template>
+                            </div>
+                            <div class="btu-y26-grid">
+                                <template for:each={dailyLeadHeatmap.cells} for:item="c">
+                                    <template if:true={c.isPad}>
+                                        <span key={c.slotKey} class={c.cellClass}></span>
+                                    </template>
+                                    <template if:false={c.isPad}>
+                                        <button type="button" key={c.slotKey} class={c.cellClass} data-date={c.dateKey} title={c.title} onclick={handleSelectLeadDate}></button>
+                                    </template>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="btu-heatmap-footer">
+                        <span class="btu-y26-note">2026 (365 days, Thu Jan 1 - Thu Dec 31) | Updated: <strong>{dailyLeadHeatmap.lastSyncText}</strong></span>
+                        <div class="btu-legend-row">
+                            <span>Less</span>
+                            <span class="btu-sq-mini btu-y26-l0"></span>
+                            <span class="btu-sq-mini btu-y26-l1"></span>
+                            <span class="btu-sq-mini btu-y26-l2"></span>
+                            <span class="btu-sq-mini btu-y26-l3"></span>
+                            <span class="btu-sq-mini btu-y26-l4"></span>
+                            <span>More</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<template if:true={isAdmissionsTab}>
+    <section class="slds-card slds-m-top_medium btu-card" data-id="btu-lead-records">
+        <div class="btu-card-head">
+            <div>
+                <h2 class="btu-card-title">Lead Records (Showing {filteredLeadCount} of {totalOriginalLeadCount} Leads)</h2>
+                <p class="btu-card-sub">Recent Salesforce Leads and contact completeness</p>
+            </div>
+            <button type="button" class="btu-btn btu-btn-outline" onclick={handleExportFilteredLeadsCsv}>Export Leads CSV</button>
+        </div>
+        <div class="slds-grid slds-wrap slds-gutters_small slds-m-bottom_small">
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                <lightning-input type="checkbox" label="Unconverted leads only" checked={leadsOnly} onchange={handleLeadsOnlyChange}></lightning-input>
+            </div>
+            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                <lightning-input type="checkbox" label="Show leads with missing fields only" checked={missingFieldsOnly} onchange={handleMissingFieldsOnlyChange}></lightning-input>
+            </div>
+        </div>
+        <template if:true={leadErrorMessage}>
+            <div class="slds-text-color_error slds-p-around_small">{leadErrorMessage}</div>
+        </template>
+        <template if:true={hasFilteredLeadRows}>
+            <lightning-datatable
+                key-field="Id"
+                data={filteredLeadPagedRows}
+                columns={leadColumns}
+                onrowaction={handleLeadRowAction}
+                hide-checkbox-column>
+            </lightning-datatable>
+            <div class="slds-grid slds-grid_align-center slds-grid_vertical-align-center slds-p-around_small">
+                <lightning-button label="Previous" onclick={handleLeadPrevPage} disabled={isFirstLeadPage}></lightning-button>
+                <span class="slds-p-horizontal_medium">Page {leadPageNumber} of {leadTotalPages}</span>
+                <lightning-button label="Next" onclick={handleLeadNextPage} disabled={isLastLeadPage}></lightning-button>
+            </div>
+        </template>
+        <template if:false={hasFilteredLeadRows}>
+            <div class="btu-empty">No Lead records match the selected filters.</div>
+        </template>
+    </section>
+</template>
+</template>

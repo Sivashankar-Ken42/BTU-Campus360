@@ -1,0 +1,67 @@
+# Gemini project guide
+
+## Project overview
+
+This repository contains a Salesforce Education Cloud solution for Bengaluru
+Tech University (BTU). Its primary feature is an admissions and enquiry
+dashboard backed by Apex, Lightning Web Components (LWC), and Salesforce
+metadata. It also contains broader Education Cloud flows and a utility for
+syncing Salesforce records to MySQL.
+
+## Project structure
+
+- `force-app/main/default/` — Salesforce DX source and metadata:
+  - `classes/` — Apex services/controllers and their unit tests. The
+    admissions dashboard is backed by `AdmissionDashboardController` and
+    `AdmissionStats`; `LeadPaymentHandler` supports lead payment/conversion.
+  - `lwc/btuAdmissionsDashboard/` — dashboard UI, client-side logic, styles,
+    and Jest tests.
+  - `lwc/btuIndiaStateMap/` — India state map Lightning Web Component.
+  - `flows/` — Salesforce Flow metadata for admissions and other Education
+    Cloud automation.
+  - `triggers/` — Apex triggers, including `LeadTrigger`.
+  - `objects/` — custom field metadata on standard Salesforce objects such as
+    Lead and IndividualApplication.
+  - `applications/`, `flexipages/`, `permissionsets/`, and `tabs/` — app
+    navigation, page layout, access, and tab metadata.
+- `data/`, `geo-data/`, and `exports/` — supporting data, geographic assets,
+  and exports. Check the actual files before assuming their formats or use.
+- `config/` — Salesforce org configuration, including the scratch-org
+  definition.
+- `manifest/` — Salesforce deployment/package manifests.
+- `scripts/` — project utilities. `sync-to-mysql.js` syncs Salesforce data to
+  MySQL and reads connection settings from environment variables.
+- `sfdx-project.json` — Salesforce DX package directory and API version.
+- `package.json` — JavaScript tooling and test/lint/format scripts.
+
+## Local development and validation
+
+- Install JavaScript dependencies with `npm ci`.
+- Run LWC Jest tests with `npm test` (or `npm run test:unit`).
+- Lint Aura/LWC JavaScript with `npm run lint`.
+- Check formatting with `npm run prettier:verify`; format with
+  `npm run prettier` only when requested or needed for the change.
+- Salesforce Apex and metadata require Salesforce tooling/org validation;
+  there is no general Node build script in this project. Use Salesforce CLI
+  commands only when the task calls for them and the intended org is clear.
+- `npm run sync:mysql` runs the MySQL sync utility. It requires valid Salesforce
+  CLI authentication and MySQL environment configuration; do not run it unless
+  explicitly needed.
+- `npm run sync:mysql -- --contacts-only` updates only Account and Lead contact
+  and demographic columns in MySQL; it does not sync applications or tasks.
+
+## Guidance for changes
+
+- First inspect the relevant Apex, LWC, metadata, and tests; preserve existing
+  Salesforce naming and metadata conventions.
+- Keep dashboard data access in Apex and presentation/interaction in the LWC.
+  Add or update focused Jest tests for changed LWC behavior and Apex tests for
+  changed Apex behavior.
+- Keep Salesforce metadata dependencies and references consistent. Do not
+  assume every Flow in the repository belongs to the BTU dashboard; many are
+  general Education Cloud metadata.
+- Do not read, print, modify, or commit `.env`, credentials, tokens, or org
+  authentication data. Never invent connection settings.
+- Do not deploy, modify a Salesforce org, or sync production/customer data
+  unless the user explicitly requests it and confirms the target.
+- Avoid unrelated edits, generated files, and broad formatting changes.
